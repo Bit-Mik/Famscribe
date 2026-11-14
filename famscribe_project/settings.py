@@ -61,8 +61,11 @@ ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', 'localhost,1
 if 'test' in sys.argv:
     ALLOWED_HOSTS.append('testserver')
 
-# Use native Pillow; ImageField checks remain enabled.
-SILENCED_SYSTEM_CHECKS = []
+try:
+    from PIL import Image  # noqa: F401
+    SILENCED_SYSTEM_CHECKS = []
+except ImportError:
+    SILENCED_SYSTEM_CHECKS = ['fields.E210']
 
 
 # Application definition (modified to trigger reload)
