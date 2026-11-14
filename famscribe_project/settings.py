@@ -28,7 +28,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # ──────────────────────────────────────────────────────────────
 APP_ENV = os.environ.get('APP_ENV', 'development')
 IS_PRODUCTION = APP_ENV == 'production'
-if not IS_PRODUCTION:
+if not IS_PRODUCTION and os.environ.get('LOAD_DOTENV', 'True').lower() == 'true':
     load_dotenv(BASE_DIR / '.env')
 
 # ──────────────────────────────────────────────────────────────
@@ -310,3 +310,6 @@ if os.environ.get('TRUST_PROXY', 'False').lower() == 'true':
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 TEST_RUNNER = 'apps.common.test_runner.IsolatedTestRunner'
+
+FAMSCRIBE_DEV_INSTANCE = os.environ.get('FAMSCRIBE_DEV_INSTANCE', '') if not IS_PRODUCTION else ''
+SECURE_REDIRECT_EXEMPT = [r'^health/(live|ready)/$']

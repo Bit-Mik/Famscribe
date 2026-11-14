@@ -12,3 +12,7 @@ private_media/
 staticfiles/
 .pytest_cache/
 backups/
+
+.local/
+playwright-report/
+test-results/

@@ -10,3 +10,7 @@ media
 private_media
 staticfiles
 backups
+
+.local/
+playwright-report/
+test-results/

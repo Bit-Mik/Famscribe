@@ -1,0 +1,32 @@
+"""Local sample data, independent of project credentials, uploads and database."""
+import os
+import secrets
+from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
+
+_project = Path(__file__).resolve().parent.parent
+_demo = Path(os.environ.get('FAMSCRIBE_DEMO_ROOT', _project / '.local' / 'demo')).resolve()
+if _demo == _project or not (_demo / '.famscribe-demo').is_file():
+    raise ImproperlyConfigured('Prepare an isolated demo directory with scripts/dev.py before using these settings.')
+_secret = _demo / '.secret'
+if not _secret.exists():
+    fd = os.open(_secret, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'w') as stream:
+        stream.write(secrets.token_urlsafe(64))
+os.environ.update(APP_ENV='development', LOAD_DOTENV='False', DEBUG='True',
+    SECRET_KEY=_secret.read_text().strip(), DB_ENGINE='', SQLITE_PATH=str(_demo / 'db.sqlite3'),
+    USE_CLOUD_STORAGE='False', PAYOUTS_ENABLED='False', TRUST_PROXY='False',
+    ALLOWED_HOSTS='localhost,127.0.0.1', PUBLIC_BASE_URL=os.environ.get('FAMSCRIBE_DEMO_URL', 'http://127.0.0.1:8080'),
+    EMAIL_BACKEND='django.core.mail.backends.filebased.EmailBackend',
+    RAZORPAY_KEY_ID='', RAZORPAY_KEY_SECRET='', RAZORPAY_WEBHOOK_SECRET='',
+    RAZORPAY_X_KEY_ID='', RAZORPAY_X_KEY_SECRET='', RAZORPAY_X_ACCOUNT_NUMBER='', RAZORPAY_X_WEBHOOK_SECRET='')
+from .settings import *  # noqa: F401,F403,E402
+IS_DEMO = True
+DEMO_ROOT = _demo
+EMAIL_FILE_PATH = _demo / 'emails'
+EMAIL_FILE_PATH.mkdir(exist_ok=True, mode=0o700)
+MEDIA_ROOT = _demo / 'media'
+LEGACY_MEDIA_ROOT = _demo / 'legacy'
+PRIVATE_MEDIA_ROOT = _demo / 'private'
+STORAGES = {'default': {'BACKEND': 'apps.common.storage.PrivateFileSystemStorage'},
+            'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}}
