@@ -1,0 +1,250 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Payouts — Famscribe Dashboard{% endblock %}
+{% block layout_mode %}{% endblock %}
+{% block dashboard_sidebar %}{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-8">
+    
+    <!-- Header -->
+    <header class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Payouts</h1>
+            <p class="text-[14px] text-zinc-500 dark:text-zinc-400 mt-1">Earnings, withdrawal requests, and linked bank accounts.</p>
+        </div>
+        
+        <div class="flex items-center gap-3">
+            <a href="{% url 'accounts:settings_dashboard' %}" class="px-4 py-2 border border-zinc-200 dark:border-zinc-800 rounded-xl text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
+                Bank Settings
+            </a>
+        </div>
+    </header>
+
+    <!-- Main Balance Card -->
+    <div class="p-6 md:p-8 bg-zinc-900 dark:bg-zinc-950 border border-zinc-800 rounded-2xl shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative overflow-hidden group">
+        <!-- Glow Effect -->
+        <div class="absolute -left-20 -top-20 w-64 h-64 bg-emerald-900/30 dark:bg-emerald-500/10 rounded-full blur-3xl group-hover:bg-emerald-500/20 transition-colors duration-700 pointer-events-none"></div>
+        
+        <div class="relative z-10 space-y-3">
+            <div class="flex items-center gap-2">
+                <div class="w-2.5 h-2.5 rounded-full {% if can_request_payout %}bg-emerald-500{% else %}bg-zinc-500{% endif %}"></div>
+                <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-400">Available Balance</h3>
+            </div>
+            <p class="text-4xl md:text-5xl font-extrabold text-white tracking-tight">₹{{ payout_ready|floatformat:2 }}</p>
+            <div class="flex flex-wrap items-center gap-3 mt-2">
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md {% if can_request_payout %}bg-emerald-500/10 text-emerald-400 border-emerald-500/20{% else %}bg-zinc-800 text-zinc-400 border-zinc-700{% endif %} text-[12px] font-bold border">
+                    {% if can_request_payout %}Ready for withdrawal{% else %}Min. ₹{{ min_payout_inr|floatformat:0 }} required{% endif %}
+                </span>
+                <p class="text-[13px] text-zinc-400 font-medium">Lifetime earned: ₹{{ total_earned|floatformat:2 }}</p>
+            </div>
+        </div>
+        
+        <div class="relative z-10">
+            {% if can_request_payout %}
+                <button type="button" onclick="openPayoutModal()" class="inline-flex items-center gap-2 px-6 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white text-[14px] font-bold rounded-xl active:scale-95 transition-all shadow-md cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.5V16.5m-18-6l9-9m0 0l9 9m-9-9v18"/></svg>
+                    Request Payout
+                </button>
+            {% else %}
+                <button disabled title="Minimum balance of ₹{{ min_payout_inr }} required" class="inline-flex items-center gap-2 px-6 py-3.5 bg-zinc-800 text-zinc-500 text-[14px] font-bold rounded-xl cursor-not-allowed border border-zinc-700/50">
+                    Request Payout (Min ₹{{ min_payout_inr|floatformat:0 }})
+                </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- 3 Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-center h-36 card-hover">
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">Available Now</h3>
+            <p class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight">₹{{ payout_ready|floatformat:2 }}</p>
+            <p class="text-[12px] text-zinc-500 mt-1 font-medium">Ready to transfer</p>
+        </div>
+        <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-center h-36 card-hover">
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">Claimed / Processing</h3>
+            <p class="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">₹{{ claimed_payouts|floatformat:2 }}</p>
+            <p class="text-[12px] text-zinc-500 mt-1 font-medium">In requested/disbursed state</p>
+        </div>
+        <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-center h-36 card-hover">
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">Total Earned</h3>
+            <p class="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">₹{{ total_earned|floatformat:2 }}</p>
+            <p class="text-[12px] text-zinc-500 mt-1 font-medium">All-time creator revenue</p>
+        </div>
+    </div>
+
+    <!-- 2 Column Layout (Recent Payouts & Linked Account) -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- Left: Recent Payouts Table (2 cols) -->
+        <div class="lg:col-span-2 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+            <div class="px-6 py-5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+                <div>
+                    <h2 class="text-[15px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">Payout Requests History</h2>
+                    <p class="text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5">Withdrawal settlement records</p>
+                </div>
+            </div>
+
+            {% if payouts %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-zinc-50 dark:bg-zinc-900/50">
+                            <th class="px-6 py-3 text-[11px] font-bold tracking-widest uppercase text-zinc-500">ID</th>
+                            <th class="px-6 py-3 text-[11px] font-bold tracking-widest uppercase text-zinc-500">Amount</th>
+                            <th class="px-6 py-3 text-[11px] font-bold tracking-widest uppercase text-zinc-500">Status</th>
+                            <th class="px-6 py-3 text-[11px] font-bold tracking-widest uppercase text-zinc-500 text-right">Requested On</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                        {% for p in payouts %}
+                        <tr class="hover:bg-zinc-50 dark:hover:bg-zinc-900/40 transition-colors">
+                            <td class="px-6 py-4 text-[13px] font-mono text-zinc-600 dark:text-zinc-400">#{{ p.id }}</td>
+                            <td class="px-6 py-4 text-[14px] font-bold text-zinc-900 dark:text-zinc-100">{{ p.amount_display }}</td>
+                            <td class="px-6 py-4">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider
+                                    {% if p.status == 'completed' %}bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800
+                                    {% elif p.status == 'processing' %}bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-400 border border-blue-200 dark:border-blue-800
+                                    {% elif p.status == 'requested' %}bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-400 border border-amber-200 dark:border-amber-800
+                                    {% else %}bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-400 border border-red-200 dark:border-red-800{% endif %}">
+                                    {{ p.get_status_display }}
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-[13px] text-zinc-500 text-right">{{ p.requested_at|date:"d M Y, h:i A" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-12 flex-1 flex flex-col items-center justify-center text-center">
+                <div class="w-12 h-12 bg-zinc-100 dark:bg-zinc-900 rounded-full flex items-center justify-center mb-4">
+                    <svg class="w-6 h-6 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+                <h3 class="text-zinc-900 dark:text-zinc-100 font-bold text-[15px]">No payouts yet</h3>
+                <p class="text-[13px] text-zinc-500 dark:text-zinc-400 mt-1 max-w-[280px]">When you request a payout, its status, amount, and history will be logged here.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Right: Payout Bank Account Card -->
+        <div class="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm p-6 flex flex-col justify-between space-y-6">
+            <div>
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-[15px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">Disbursement Account</h2>
+                    {% if bank_account %}
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold uppercase border border-emerald-200 dark:border-emerald-500/20">
+                        Linked
+                    </span>
+                    {% else %}
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-bold uppercase border border-amber-200 dark:border-amber-500/20">
+                        Missing
+                    </span>
+                    {% endif %}
+                </div>
+
+                {% if bank_account %}
+                <div class="p-4 bg-zinc-50 dark:bg-zinc-900/60 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2">
+                    <p class="text-[12px] font-semibold text-zinc-400 uppercase tracking-wider">Account Holder</p>
+                    <p class="text-[14px] font-bold text-zinc-900 dark:text-zinc-100">{{ bank_account.account_holder_name }}</p>
+                    
+                    <p class="text-[12px] font-semibold text-zinc-400 uppercase tracking-wider pt-2">Account Number</p>
+                    <p class="text-[14px] font-mono font-medium text-zinc-800 dark:text-zinc-200">•••• •••• {{ bank_account.account_number|slice:"-4:" }}</p>
+
+                    <p class="text-[12px] font-semibold text-zinc-400 uppercase tracking-wider pt-2">IFSC Code</p>
+                    <p class="text-[14px] font-mono text-zinc-600 dark:text-zinc-400">{{ bank_account.ifsc_code }}</p>
+                </div>
+                {% else %}
+                <div class="p-5 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 rounded-xl space-y-2">
+                    <p class="text-[13px] font-bold text-amber-800 dark:text-amber-400">No Bank Account Linked</p>
+                    <p class="text-[12px] text-amber-700 dark:text-amber-300">You must add your bank account details before payouts can be credited.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <a href="{% url 'accounts:settings_dashboard' %}" class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-[13px] font-bold rounded-xl transition-colors">
+                {% if bank_account %}Update Bank Details{% else %}Add Bank Account{% endif %}
+            </a>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Payout Request Modal -->
+<div id="payout-modal-backdrop" class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm hidden opacity-0 transition-opacity duration-200" onclick="closePayoutModal()"></div>
+<div id="payout-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden opacity-0 transition-opacity duration-200 pointer-events-none">
+    <div class="w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl p-6 pointer-events-auto transform scale-95 transition-transform duration-200" id="payout-card">
+        <div class="flex items-center justify-between mb-5">
+            <div>
+                <h3 class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Request Payout</h3>
+                <p class="text-[13px] text-zinc-500 mt-0.5">Funds will be disbursed to your linked bank account.</p>
+            </div>
+            <button type="button" onclick="closePayoutModal()" class="w-8 h-8 flex items-center justify-center rounded-md text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <form method="POST" action="{% url 'analytics:request_payout' %}"><input type="hidden" name="reference_id" value="{{ payout_reference }}">
+            {% csrf_token %}
+            <div class="mb-4">
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
+                    Withdrawal Amount (₹)
+                </label>
+                <div class="relative">
+                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 font-bold text-base">₹</span>
+                    <input type="number" step="0.01" min="{{ min_payout_inr }}" max="{{ payout_ready }}" name="amount" value="{{ payout_ready|floatformat:2 }}" required
+                           class="w-full pl-8 pr-4 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-[16px] font-bold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-100">
+                </div>
+                <div class="flex justify-between items-center text-[11px] text-zinc-500 mt-1.5 px-0.5">
+                    <span>Min: ₹{{ min_payout_inr|floatformat:0 }}</span>
+                    <span>Available: ₹{{ payout_ready|floatformat:2 }}</span>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
+                    Notes (Optional)
+                </label>
+                <input type="text" name="notes" placeholder="e.g. Month-end payout"
+                       class="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-[13px] text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-100">
+            </div>
+
+            <button type="submit" class="w-full py-3 px-4 bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 font-bold text-[14px] rounded-xl transition-all shadow-sm cursor-pointer">
+                Confirm & Submit Payout
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+function openPayoutModal() {
+    const backdrop = document.getElementById('payout-modal-backdrop');
+    const modal = document.getElementById('payout-modal');
+    const card = document.getElementById('payout-card');
+    backdrop.classList.remove('hidden');
+    modal.classList.remove('hidden');
+    setTimeout(() => {
+        backdrop.classList.remove('opacity-0');
+        modal.classList.remove('opacity-0');
+        card.classList.remove('scale-95');
+        card.classList.add('scale-100');
+    }, 10);
+}
+
+function closePayoutModal() {
+    const backdrop = document.getElementById('payout-modal-backdrop');
+    const modal = document.getElementById('payout-modal');
+    const card = document.getElementById('payout-card');
+    backdrop.classList.add('opacity-0');
+    modal.classList.add('opacity-0');
+    card.classList.remove('scale-100');
+    card.classList.add('scale-95');
+    setTimeout(() => {
+        backdrop.classList.add('hidden');
+        modal.classList.add('hidden');
+    }, 200);
+}
+</script>
+{% include 'pagination.html' %}
+{% endblock %}

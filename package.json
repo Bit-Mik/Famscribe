@@ -1,0 +1,9 @@
+{
+  "name": "famscribe-assets",
+  "private": true,
+  "scripts": {
+    "build": "tailwindcss -i frontend/input.css -o apps/common/static/common/css/tailwind.css --minify && cp node_modules/htmx.org/dist/htmx.min.js apps/common/static/common/js/htmx.min.js && cp node_modules/cropperjs/dist/cropper.min.js apps/common/static/common/js/cropper.min.js && cp node_modules/cropperjs/dist/cropper.min.css apps/common/static/common/css/cropper.min.css",
+    "test": "node frontend/tests/payments.test.cjs"
+  },
+  "devDependencies": {"tailwindcss": "3.4.19", "htmx.org": "1.9.12", "cropperjs": "1.6.2"}
+}

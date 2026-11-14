@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+
+{% block title %}Discover Creators — Famscribe{% endblock %}
+
+{% block content %}
+<div class="mb-10">
+    <h1 class="text-3xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">Explore</h1>
+    <p class="text-zinc-500 dark:text-zinc-400 mt-2">Discover new creators and their public posts.</p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+    
+    <!-- LEFT COLUMN: Public Posts Feed -->
+    <div class="lg:col-span-2 space-y-8">
+        <h2 class="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 border-b border-zinc-200 dark:border-zinc-800 pb-3">Recent Public Posts</h2>
+        
+        <div class="space-y-6">
+            {% for post in public_posts %}
+            <article class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
+                <!-- Post Header -->
+                <div class="p-5 flex items-start gap-4">
+                    <a href="{% url 'accounts:creator_profile' post.creator.slug %}" class="flex-shrink-0">
+                        {% if post.creator.profile_picture %}
+                            <img src="{{ post.creator.profile_picture.url }}" class="w-10 h-10 rounded-full object-cover bg-zinc-200 dark:bg-zinc-800">
+                        {% else %}
+                            <div class="w-10 h-10 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-500">
+                                {{ post.creator.user.username|make_list|first|upper }}
+                            </div>
+                        {% endif %}
+                    </a>
+                    <div>
+                        <a href="{% url 'accounts:creator_profile' post.creator.slug %}" class="font-bold text-[15px] text-zinc-900 dark:text-zinc-100 hover:underline">
+                            {{ post.creator.user.first_name }} {{ post.creator.user.last_name }}
+                        </a>
+                        <p class="text-[12px] text-zinc-500 dark:text-zinc-400 font-medium">@{{ post.creator.user.username }} • {{ post.created_at|timesince }} ago</p>
+                    </div>
+                </div>
+
+                <!-- Post Content -->
+                <div class="px-5 pb-5">
+                    <h3 class="font-bold text-lg text-zinc-900 dark:text-zinc-100 mb-2">{{ post.title }}</h3>
+                    <p class="text-[14px] text-zinc-700 dark:text-zinc-300 leading-relaxed whitespace-pre-wrap">{{ post.body|truncatewords:40 }}</p>
+                </div>
+
+                <!-- Media -->
+                {% if post.media_file %}
+                <div class="w-full bg-zinc-100 dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 flex justify-center">
+                    <img src="{{ post.media_file.url }}" class="w-full h-auto max-h-[800px] object-contain" alt="Post media">
+                </div>
+                {% endif %}
+            </article>
+            {% empty %}
+            <div class="py-12 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30">
+                <p class="text-zinc-500 dark:text-zinc-400 font-medium text-[15px]">No public posts yet.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- RIGHT COLUMN: Creators -->
+    <div class="lg:col-span-1 space-y-6">
+        <h2 class="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 border-b border-zinc-200 dark:border-zinc-800 pb-3">Active Creators</h2>
+        
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+            {% for creator in page_obj %}
+            <a href="{% url 'accounts:creator_profile' creator.slug %}" class="flex items-center gap-4 p-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors shadow-sm group">
+                <!-- Avatar -->
+                <div class="flex-shrink-0">
+                    {% if creator.profile_picture %}
+                        <img src="{{ creator.profile_picture.url }}" class="w-12 h-12 rounded-full object-cover bg-zinc-200 dark:bg-zinc-800">
+                    {% else %}
+                        <div class="w-12 h-12 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-500 group-hover:bg-zinc-300 dark:group-hover:bg-zinc-700 transition-colors">
+                            {{ creator.user.username|make_list|first|upper }}
+                        </div>
+                    {% endif %}
+                </div>
+                
+                <!-- Info -->
+                <div class="flex-1 min-w-0">
+                    <h3 class="text-[15px] font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                        {{ creator.user.first_name }} {{ creator.user.last_name }}
+                    </h3>
+                    <p class="text-[13px] text-zinc-500 dark:text-zinc-400 font-medium truncate">@{{ creator.user.username }}</p>
+                </div>
+            </a>
+            {% empty %}
+            <div class="py-8 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl bg-zinc-50 dark:bg-zinc-900/30">
+                <p class="text-zinc-500 dark:text-zinc-400 text-[13px]">No creators found.</p>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.has_previous or page_obj.has_next %}
+        <div class="pt-4 flex justify-between items-center border-t border-zinc-200 dark:border-zinc-800">
+            {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}" class="px-3 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md text-[12px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors shadow-sm">
+                    Previous
+                </a>
+            {% else %}
+                <div></div>
+            {% endif %}
+            
+            <span class="text-[12px] font-medium text-zinc-500">
+                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            </span>
+            
+            {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}" class="px-3 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md text-[12px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors shadow-sm">
+                    Next
+                </a>
+            {% else %}
+                <div></div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

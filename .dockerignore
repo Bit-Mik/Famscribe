@@ -1,0 +1,12 @@
+.git
+.env
+.dev-secret
+.venv
+venv
+node_modules
+*.sqlite3*
+**/__pycache__
+media
+private_media
+staticfiles
+backups

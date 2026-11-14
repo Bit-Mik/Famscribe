@@ -1,0 +1,162 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Messages — Famscribe Dashboard{% endblock %}
+{% block layout_mode %}{% endblock %}
+{% block dashboard_sidebar %}{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Messages</h1>
+            <p class="text-[14px] text-zinc-500 dark:text-zinc-400 mt-1">Direct messaging and fan interactions.</p>
+        </div>
+        <div class="flex items-center gap-3">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                Live Sync (HTMX)
+            </span>
+        </div>
+    </header>
+
+    <!-- Main Two-Column Inbox Container -->
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[600px]">
+
+        <!-- Left Pane: Thread List (md:col-span-4 or 5) -->
+        <div class="md:col-span-4 border-r border-zinc-200 dark:border-zinc-800 flex flex-col h-full bg-zinc-50/50 dark:bg-zinc-900/40">
+            <div class="p-4 border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Conversations ({{ threads|length }})</h2>
+            </div>
+
+            <div class="flex-1 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                {% for thread in threads %}
+                <a href="{% url 'chat:inbox_thread' thread.id %}"
+                   class="block p-4 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800/70 {% if active_thread and active_thread.id == thread.id %}bg-zinc-100 dark:bg-zinc-800 border-l-4 border-zinc-900 dark:border-zinc-100 font-medium{% endif %}">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                                {{ thread.buyer_name|default:thread.buyer_email|slice:":1"|upper }}
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                                    {{ thread.buyer_name|default:thread.buyer_email }}
+                                </p>
+                                <p class="text-xs text-zinc-400 dark:text-zinc-500 truncate">
+                                    {{ thread.buyer_email }}
+                                </p>
+                            </div>
+                        </div>
+                        <span class="text-[10px] text-zinc-400 whitespace-nowrap">
+                            {{ thread.updated_at|date:"M j" }}
+                        </span>
+                    </div>
+                </a>
+                {% empty %}
+                <div class="p-8 text-center text-zinc-400 dark:text-zinc-500 text-xs">
+                    <svg class="w-8 h-8 mx-auto mb-2 text-zinc-300 dark:text-zinc-700" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/>
+                    </svg>
+                    No messages yet. Direct messages from your supporters will appear here.
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Right Pane: Active Thread Chat Area (md:col-span-8 or 7) -->
+        <div class="md:col-span-8 flex flex-col h-full bg-white dark:bg-zinc-900">
+            {% if active_thread %}
+                <!-- Thread Header -->
+                <div class="p-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-4 bg-white dark:bg-zinc-900">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-full bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900 flex items-center justify-center font-bold text-sm">
+                            {{ active_thread.buyer_name|default:active_thread.buyer_email|slice:":1"|upper }}
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                                {{ active_thread.buyer_name|default:active_thread.buyer_email }}
+                            </h2>
+                            <p class="text-xs text-zinc-400 dark:text-zinc-500 font-mono">
+                                {{ active_thread.buyer_email }}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                            Thread #{{ active_thread.id }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Chat Messages Scroll Area -->
+                <div id="chat-scroll-area" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 max-h-[460px] min-h-[380px] bg-zinc-50/30 dark:bg-zinc-950/20">
+                    <!-- HTMX Polling Container: re-polls every 4 seconds -->
+                    <div id="messages-container"
+                         hx-get="{% url 'chat:thread_fragment' active_thread.id %}{% if request.GET.before %}?before={{ request.GET.before|urlencode }}{% endif %}"
+                         hx-trigger="{% if request.GET.before %}load{% else %}every 4s{% endif %}"
+                         hx-swap="innerHTML">
+                        {% include 'chat/includes/message_list.html' with active_thread=active_thread messages_list=messages_list viewer='creator' %}
+                    </div>
+                </div>
+
+                <!-- Reply Composer Bar -->
+                <div class="p-4 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+                    <form id="creator-chat-form"
+                          hx-post="{% url 'chat:creator_send' active_thread.id %}"
+                          hx-target="#messages-container"
+                          hx-swap="innerHTML"
+                          hx-on::after-request="if(event.detail.successful){this.reset(); scrollChatToBottom();}"
+                          class="flex items-center gap-3">
+                        {% csrf_token %}
+                        <input type="text"
+                               name="body"
+                               placeholder="Reply to {{ active_thread.buyer_name|default:active_thread.buyer_email }}..."
+                               required
+                               autocomplete="off"
+                               class="flex-1 px-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-100">
+                        <button type="submit"
+                                class="inline-flex items-center justify-center px-4 py-2.5 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 rounded-xl font-medium text-sm hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm cursor-pointer">
+                            <span>Send</span>
+                            <svg class="w-4 h-4 ml-1.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/>
+                            </svg>
+                        </button>
+                    </form>
+                </div>
+
+            {% else %}
+                <!-- Empty State (No thread selected) -->
+                <div class="flex-1 flex flex-col items-center justify-center p-8 text-center text-zinc-400 dark:text-zinc-500">
+                    <div class="w-16 h-16 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center mb-4 text-zinc-400">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a.75.75 0 01-.974-.974 5.972 5.972 0 011.057-3.035A7.476 7.476 0 013 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/>
+                        </svg>
+                    </div>
+                    <h3 class="text-base font-semibold text-zinc-700 dark:text-zinc-300">No conversation selected</h3>
+                    <p class="text-xs text-zinc-400 dark:text-zinc-500 mt-1 max-w-sm">Choose an active conversation from the list on the left to start reading and replying.</p>
+                </div>
+            {% endif %}
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    function scrollChatToBottom() {
+        const area = document.getElementById('chat-scroll-area');
+        if (area) {
+            area.scrollTop = area.scrollHeight;
+        }
+    }
+    document.addEventListener("DOMContentLoaded", scrollChatToBottom);
+    document.body.addEventListener('htmx:afterSwap', function(evt) {
+        if (evt.detail.target.id === 'messages-container') {
+            scrollChatToBottom();
+        }
+    });
+</script>
+{% include 'pagination.html' %}
+{% endblock %}
+

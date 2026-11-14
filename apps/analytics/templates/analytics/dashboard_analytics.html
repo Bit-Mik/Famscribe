@@ -1,0 +1,148 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Analytics — Famscribe Dashboard{% endblock %}
+{% block layout_mode %}{% endblock %}
+{% block dashboard_sidebar %}{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-8">
+    
+    <!-- Header -->
+    <header class="flex items-center justify-between">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Analytics</h1>
+            <p class="text-[14px] text-zinc-500 dark:text-zinc-400 mt-1">Holistic view of earnings, memberships, and digital product sales.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="{% url 'analytics:payouts' %}" class="px-4 py-2 border border-zinc-200 dark:border-zinc-800 rounded-xl text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
+                Payouts Hub
+            </a>
+            <a href="{% url 'analytics:audience' %}" class="px-4 py-2 border border-zinc-200 dark:border-zinc-800 rounded-xl text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
+                Audience
+            </a>
+        </div>
+    </header>
+
+    <!-- 4 Stats Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-center h-36 card-hover">
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">All-Time Earnings</h3>
+            <p class="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">₹{{ all_time_earnings|floatformat:2 }}</p>
+            <p class="text-[12px] text-zinc-500 mt-1 font-medium">Net creator share to date</p>
+        </div>
+        <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-center h-36 card-hover">
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">Payout-Ready</h3>
+            <p class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight">₹{{ payout_ready|floatformat:2 }}</p>
+            <p class="text-[12px] text-zinc-500 mt-1 font-medium">Available for withdrawal</p>
+        </div>
+        <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-center h-36 card-hover">
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">This Month</h3>
+            <p class="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">₹{{ this_month|floatformat:2 }}</p>
+            <p class="text-[12px] text-zinc-500 mt-1 font-medium">Earned this calendar month</p>
+        </div>
+        <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-center h-36 card-hover">
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">Paid Members</h3>
+            <p class="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">{{ paid_members }}</p>
+            <p class="text-[12px] text-zinc-500 mt-1 font-medium">Active in past 30 days</p>
+        </div>
+    </div>
+
+    <!-- 2 Column Chart Area -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        
+        <!-- Daily Earnings Bar Chart -->
+        <div class="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm p-6 flex flex-col justify-between">
+            <div>
+                <h2 class="text-[15px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">7-Day Trajectory</h2>
+                <p class="text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5 mb-6">Recent daily net revenue.</p>
+            </div>
+            
+            <div class="w-full h-36 border-b border-zinc-100 dark:border-zinc-900 flex items-end justify-between gap-3 px-2 pb-0">
+                {% for bar in chart_data %}
+                <div class="flex-1 flex flex-col items-center group relative h-full justify-end">
+                    <div class="absolute -top-8 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-[10px] font-bold py-1 px-2 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-20">
+                        ₹{{ bar.amount_inr|floatformat:2 }}
+                    </div>
+                    <div class="w-full max-w-[36px] rounded-t transition-all duration-300 {% if bar.amount_inr > 0 %}bg-zinc-900 dark:bg-zinc-100{% else %}bg-zinc-100 dark:bg-zinc-900{% endif %}"
+                         style="height: {{ bar.height_pct }}%;">
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            
+            <div class="flex justify-between items-center mt-2.5 text-[11px] font-semibold text-zinc-400">
+                {% for bar in chart_data %}
+                <span class="flex-1 text-center">{{ bar.label }}</span>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Stream Mix Breakdown -->
+        <div class="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm p-6 flex flex-col justify-between space-y-4">
+            <div>
+                <h2 class="text-[15px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">Revenue by Stream</h2>
+                <p class="text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5">Earnings source distribution</p>
+            </div>
+            
+            <div class="space-y-3.5">
+                <div class="p-3.5 bg-zinc-50 dark:bg-zinc-900/40 rounded-xl border border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between">
+                    <div>
+                        <p class="text-[13px] font-bold text-zinc-900 dark:text-zinc-100">Memberships</p>
+                        <p class="text-[11px] text-zinc-400">Recurring subscribers</p>
+                    </div>
+                    <p class="text-[15px] font-bold text-zinc-900 dark:text-zinc-100">₹{{ memberships_earnings|floatformat:2 }}</p>
+                </div>
+                <div class="p-3.5 bg-zinc-50 dark:bg-zinc-900/40 rounded-xl border border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between">
+                    <div>
+                        <p class="text-[13px] font-bold text-zinc-900 dark:text-zinc-100">Digital Products</p>
+                        <p class="text-[11px] text-zinc-400">One-time downloads</p>
+                    </div>
+                    <p class="text-[15px] font-bold text-zinc-900 dark:text-zinc-100">₹{{ products_earnings|floatformat:2 }}</p>
+                </div>
+                <div class="p-3.5 bg-zinc-50 dark:bg-zinc-900/40 rounded-xl border border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between">
+                    <div>
+                        <p class="text-[13px] font-bold text-zinc-900 dark:text-zinc-100">Direct Messages</p>
+                        <p class="text-[11px] text-zinc-400">Pay-per-message</p>
+                    </div>
+                    <p class="text-[15px] font-bold text-zinc-900 dark:text-zinc-100">₹{{ messaging_earnings|floatformat:2 }}</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Recent Subscribers List -->
+    <div class="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+        <div class="px-6 py-5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+            <h2 class="text-[15px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">Recent Supporters</h2>
+            <a href="{% url 'analytics:audience' %}" class="text-[12px] font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors">
+                View all &rarr;
+            </a>
+        </div>
+        
+        <div class="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+            {% if recent_subscribers %}
+                {% for sub in recent_subscribers %}
+                <div class="flex items-center justify-between p-5 hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors">
+                    <div class="flex items-center gap-4">
+                        <div class="w-9 h-9 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-zinc-600 dark:text-zinc-400 font-bold text-xs">
+                            #{{ forloop.counter }}
+                        </div>
+                        <div>
+                            <p class="font-bold text-zinc-900 dark:text-zinc-100 text-[14px]">{{ sub.buyer_email|truncatechars:24 }}</p>
+                            <p class="text-[12px] text-zinc-500 dark:text-zinc-400 mt-0.5">{{ sub.tier.title }} · {{ sub.tier.price_display }} · {{ sub.created_at|date:"d M Y" }}</p>
+                        </div>
+                    </div>
+                    <span class="text-[11px] font-bold tracking-wider text-emerald-600 dark:text-emerald-400 uppercase">Active</span>
+                </div>
+                {% endfor %}
+            {% else %}
+            <div class="p-8 text-center">
+                <p class="text-[13px] text-zinc-500 font-medium">No supporters recorded yet.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+{% endblock %}

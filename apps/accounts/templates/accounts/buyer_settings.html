@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+
+{% block title %}My Library & Memberships — Famscribe{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto py-8 px-4 sm:px-0">
+
+    <!-- Header & User Status -->
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800 mb-8">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
+                Supporter Dashboard
+            </h1>
+            <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                Access your unlocked content, digital downloads, and subscriptions.
+            </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <span class="text-xs text-zinc-500 font-mono bg-zinc-100 dark:bg-zinc-800/80 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700">
+                {{ buyer_email }}
+            </span>
+            <form method="post" action="{% url 'accounts:buyer_logout' %}">{% csrf_token %}<button class="px-3 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors border border-transparent hover:border-red-200 dark:hover:border-red-900">
+                Sign Out
+            </button></form>
+        </div>
+    </header>
+
+
+    <!-- Tabs Navigation -->
+    <div class="flex items-center gap-6 border-b border-zinc-200 dark:border-zinc-800 overflow-x-auto no-scrollbar mb-8" id="supporter-tabs">
+        <button onclick="switchTab('products')" class="tab-btn pb-3 text-sm font-semibold transition-colors whitespace-nowrap text-zinc-900 dark:text-zinc-100 border-b-2 border-zinc-900 dark:border-zinc-100 cursor-pointer" data-target="products">
+            Digital Downloads ({{ products|length }})
+        </button>
+        <button onclick="switchTab('memberships')" class="tab-btn pb-3 text-sm font-semibold transition-colors whitespace-nowrap text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 border-b-2 border-transparent cursor-pointer" data-target="memberships">
+            Memberships ({{ memberships|length }})
+        </button>
+        <button onclick="switchTab('transactions')" class="tab-btn pb-3 text-sm font-semibold transition-colors whitespace-nowrap text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 border-b-2 border-transparent cursor-pointer" data-target="transactions">
+            Receipts & Invoices ({{ transactions|length }})
+        </button>
+    </div>
+
+    <!-- ── Tab Contents ───────────────────────────────────────── -->
+    <div class="space-y-8">
+
+        <!-- 1. Digital Downloads Tab -->
+        <div id="tab-products" class="tab-content block">
+            {% if products %}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {% include 'pagination.html' with page_obj=products parameter='products_page' anchor='products' %}
+                {% for txn in products %}
+                <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-start justify-between gap-3 mb-3">
+                            <div class="min-w-0">
+                                <h3 class="text-base font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                                    {{ txn.product.title }}
+                                </h3>
+                                <p class="text-xs text-zinc-500 font-mono mt-0.5">
+                                    by @{{ txn.creator.slug }} • Purchased {{ txn.created_at|date:"M j, Y" }}
+                                </p>
+                            </div>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+                                Unlocked
+                            </span>
+                        </div>
+
+                        {% if txn.product.description %}
+                        <p class="text-xs text-zinc-600 dark:text-zinc-400 line-clamp-2 mb-4">
+                            {{ txn.product.description }}
+                        </p>
+                        {% endif %}
+                    </div>
+
+                    <div class="pt-4 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between">
+                        <span class="text-xs font-mono text-zinc-400">Ref: {{ txn.reference_id|stringformat:".8s" }}</span>
+                        <a href="{% url 'products:download_product' txn.product.id %}"
+                           class="inline-flex items-center gap-1.5 px-4 py-2 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-xs font-bold rounded-xl hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+                            </svg>
+                            <span>Download File</span>
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="py-16 text-center bg-zinc-50/50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-8">
+                <svg class="w-10 h-10 mx-auto mb-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
+                </svg>
+                <h3 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">No Digital Downloads</h3>
+                <p class="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
+                    You haven't purchased any digital files or guides yet.
+                </p>
+                <a href="/" class="mt-4 inline-block px-4 py-2 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-xs font-bold rounded-xl hover:opacity-90">
+                    Explore Creators
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- 2. Memberships Tab -->
+        <div id="tab-memberships" class="tab-content hidden">
+            {% if memberships %}
+            <div class="space-y-4">
+                {% include 'pagination.html' with page_obj=memberships parameter='memberships_page' anchor='memberships' %}
+                {% for txn in memberships %}
+                <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-800 dark:text-zinc-200 font-bold flex items-center justify-center text-sm">
+                            {{ txn.creator.user.username|slice:":1"|upper }}
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                                {{ txn.tier.title }}
+                            </h3>
+                            <p class="text-xs text-zinc-500 mt-0.5">
+                                Subscribed to <span class="font-medium text-zinc-800 dark:text-zinc-200">{{ txn.creator.user.get_full_name|default:txn.creator.user.username }}</span> (@{{ txn.creator.slug }})
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 self-end sm:self-auto">
+                        {% if txn.membership_period.access_status == 'Active' or txn.membership_period.access_status == 'Upcoming' %}<form method="post" action="{% url 'accounts:cancel_membership' txn.tier_id %}" onsubmit="return confirm('End all remaining access for this membership? This does not issue a refund.')">{% csrf_token %}<button class="text-xs underline">End access</button></form>{% endif %}
+                        <span class="text-xs font-mono font-bold text-zinc-900 dark:text-zinc-100">
+                            {{ txn.total_display }}/30 days
+                            <span class="block text-xs font-normal">{{ txn.membership_period.access_status|default:txn.get_status_display }} · Expires {{ txn.membership_period.expires_at|date:"M j, Y" }}{% if txn.membership_period.revoked_at %} · Access ended{% endif %}</span>
+                        </span>
+                        <a href="{% url 'accounts:creator_profile' txn.creator.slug %}#memberships"
+                           class="px-4 py-2 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 text-xs font-bold rounded-xl transition-colors">
+                            View or renew →
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="py-16 text-center bg-zinc-50/50 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-8">
+                <svg class="w-10 h-10 mx-auto mb-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/>
+                </svg>
+                <h3 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">No Memberships</h3>
+                <p class="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
+                    You aren't subscribed to any creator membership tiers yet.
+                </p>
+                <a href="/" class="mt-4 inline-block px-4 py-2 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-xs font-bold rounded-xl hover:opacity-90">
+                    Find Creators
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- 3. Receipts & Invoices Tab -->
+        <div id="tab-transactions" class="tab-content hidden">
+            {% include 'pagination.html' with page_obj=transactions anchor='transactions' %}
+            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-zinc-200 dark:border-zinc-800">
+                    <h2 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Payment History</h2>
+                    <p class="text-xs text-zinc-500 mt-0.5">Receipts for all purchases and subscriptions on Famscribe.</p>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-zinc-50/50 dark:bg-zinc-800/40 text-[11px] font-bold uppercase tracking-wider text-zinc-400 border-b border-zinc-100 dark:border-zinc-800">
+                            <tr>
+                                <th class="p-4">Date</th>
+                                <th class="p-4">Creator</th>
+                                <th class="p-4">Item</th>
+                                <th class="p-4">Status</th>
+                                <th class="p-4 text-right">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
+                            {% for txn in transactions %}
+                            <tr class="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/20 transition-colors">
+                                <td class="p-4 text-xs font-mono text-zinc-500">
+                                    {{ txn.created_at|date:"M j, Y" }}
+                                </td>
+                                <td class="p-4 font-semibold text-zinc-900 dark:text-zinc-100">
+                                    @{{ txn.creator.slug }}
+                                </td>
+                                <td class="p-4 text-zinc-600 dark:text-zinc-400">
+                                    {% if txn.tier %}{{ txn.tier.title }}{% elif txn.product %}{{ txn.product.title }}{% else %}Direct Message{% endif %}
+                                </td>
+                                <td class="p-4">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                                        {{ txn.status }}
+                                    </span>
+                                </td>
+                                <td class="p-4 text-right font-mono font-bold text-zinc-900 dark:text-zinc-100">
+                                    {{ txn.total_display }}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="p-8 text-center text-zinc-400 text-xs">
+                                    No transaction receipts found.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    function switchTab(target) {
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            if (btn.dataset.target === target) {
+                btn.classList.remove('border-transparent', 'text-zinc-500', 'dark:text-zinc-400');
+                btn.classList.add('border-zinc-900', 'dark:border-zinc-100', 'text-zinc-900', 'dark:text-zinc-100');
+            } else {
+                btn.classList.add('border-transparent', 'text-zinc-500', 'dark:text-zinc-400');
+                btn.classList.remove('border-zinc-900', 'dark:border-zinc-100', 'text-zinc-900', 'dark:text-zinc-100');
+            }
+        });
+
+        document.querySelectorAll('.tab-content').forEach(content => {
+            if (content.id === `tab-${target}`) {
+                content.classList.remove('hidden');
+                content.classList.add('block');
+            } else {
+                content.classList.add('hidden');
+                content.classList.remove('block');
+            }
+        });
+    }
+switchTab(['products', 'memberships', 'transactions'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'products');
+</script>
+{% endblock %}

@@ -1,0 +1,10 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .auth-form label { @apply block text-sm font-semibold mb-1; }
+  .auth-form input:not([type="hidden"]):not([type="checkbox"]) { @apply w-full px-3 py-2 border border-zinc-300 rounded-lg bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100; }
+  .auth-form .helptext { @apply block text-xs text-zinc-500 mt-1; }
+  .auth-form .errorlist { @apply text-sm text-red-600 dark:text-red-400; }
+}

@@ -1,0 +1,44 @@
+name: Verify Famscribe
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        database: [sqlite, postgresql]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: famscribe
+          POSTGRES_USER: famscribe
+          POSTGRES_PASSWORD: test-database-password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U famscribe"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DJANGO_SETTINGS_MODULE: famscribe_project.settings_test
+      DB_ENGINE: ${{ matrix.database == 'postgresql' && 'postgresql' || '' }}
+      DB_NAME: famscribe
+      DB_USER: famscribe
+      DB_PASSWORD: test-database-password
+      DB_HOST: localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: pip install -r requirements.txt
+      - run: npm ci --ignore-scripts && npm run build && npm test
+      - run: python manage.py check && python manage.py makemigrations --check --dry-run
+      - run: python manage.py test --noinput
+      - run: python manage.py collectstatic --noinput --settings=famscribe_project.settings_assets

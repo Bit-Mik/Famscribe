@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Chat with {{ creator.user.username }} — Famscribe{% endblock %}
+
+{% block extra_head %}
+<!-- HTMX for live messaging -->
+<script src="{% static 'common/js/htmx.min.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto py-6 px-4">
+
+    <!-- Back to profile link -->
+    <div class="mb-6">
+        <a href="{% url 'accounts:creator_profile' creator.slug %}" class="inline-flex items-center text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors">
+            <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/>
+            </svg>
+            Back to @{{ creator.slug }}
+        </a>
+    </div>
+
+    <!-- Chat Card Container -->
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden flex flex-col min-h-[580px]">
+
+        <!-- Card Header: Creator info & Pricing -->
+        <div class="p-5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-4 bg-zinc-50/50 dark:bg-zinc-900/60">
+            <div class="flex items-center gap-3">
+                {% if creator.profile_picture %}
+                <img src="{{ creator.profile_picture.url }}" class="w-11 h-11 rounded-full object-cover border border-zinc-200 dark:border-zinc-700">
+                {% else %}
+                <div class="w-11 h-11 rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center font-bold text-base">
+                    {{ creator.user.username|slice:":1"|upper }}
+                </div>
+                {% endif %}
+                <div>
+                    <h1 class="text-base font-bold text-zinc-900 dark:text-zinc-50 leading-tight">
+                        {{ creator.user.get_full_name|default:creator.user.username }}
+                    </h1>
+                    <p class="text-xs text-zinc-400 dark:text-zinc-500 font-mono">
+                        @{{ creator.slug }}
+                    </p>
+                </div>
+            </div>
+
+            <!-- Price / Status Badge -->
+            <div>
+                {% if cost_paise == 0 %}
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    Free Messaging
+                </span>
+                {% else %}
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
+                    ₹{{ cost_inr|floatformat:2 }} / msg
+                </span>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if visitor_email %}
+            <!-- Top Fan Status Strip -->
+            <div class="px-5 py-2.5 bg-zinc-50 dark:bg-zinc-950/40 border-b border-zinc-100 dark:border-zinc-800/60 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                <span class="truncate">Messaging as <span class="font-medium text-zinc-800 dark:text-zinc-200">{{ visitor_email }}</span></span>
+                <span class="inline-flex items-center gap-1 text-[11px] text-zinc-400">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    Live messages
+                </span>
+            </div>
+
+            <!-- Messages Stream -->
+            <div id="chat-scroll-area" class="flex-1 overflow-y-auto p-5 md:p-6 space-y-4 max-h-[460px] min-h-[380px] bg-white dark:bg-zinc-900">
+                <div id="messages-container"
+                     hx-get="{% if active_thread %}{% url 'chat:thread_fragment' active_thread.id %}{% if request.GET.before %}?before={{ request.GET.before|urlencode }}{% endif %}{% endif %}"
+                     hx-trigger="{% if request.GET.before %}load{% else %}every 4s{% endif %}"
+                     hx-swap="innerHTML">
+                    {% include 'chat/includes/message_list.html' with active_thread=active_thread messages_list=messages_list viewer='buyer' %}
+                </div>
+            </div>
+
+            <!-- Message Composer Form -->
+            <div class="p-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/60">
+                <p id="chat-error" role="alert" class="text-sm text-red-600 mb-3"></p>
+                <form id="buyer-chat-form" method="post" action="{% url 'chat:buyer_send' creator.slug %}" data-email="{{ visitor_email }}" class="flex items-center gap-3">
+                    {% csrf_token %}
+                    <input type="text"
+                           name="body" maxlength="2000"
+                           placeholder="Type a message to {{ creator.user.username }}..."
+                           required
+                           autocomplete="off"
+                           class="flex-1 px-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-100">
+                    <button type="submit"
+                            class="inline-flex items-center justify-center px-5 py-2.5 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 rounded-xl font-bold text-sm hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm cursor-pointer whitespace-nowrap">
+                        {% if cost_paise > 0 %}
+                        <span>Send (₹{{ cost_inr|floatformat:2 }})</span>
+                        {% else %}
+                        <span>Send</span>
+                        {% endif %}
+                        <svg class="w-4 h-4 ml-1.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/>
+                        </svg>
+                    </button>
+                </form>
+            </div>
+
+        {% else %}
+            <!-- Fan Identification Screen (Zero Friction) -->
+            <div class="flex-1 flex flex-col items-center justify-center p-8 text-center max-w-md mx-auto">
+                <div class="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center mb-4 text-zinc-500">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/>
+                    </svg>
+                </div>
+
+                <h2 class="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+                    Chat with {{ creator.user.get_full_name|default:creator.user.username }}
+                </h2>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-2 mb-6">
+                    Verify your email with a sign-in link to start direct messaging.
+                </p>
+
+                <a href="{{ signin_url }}" class="px-5 py-3 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 rounded-xl font-bold text-sm">Verify email and start chatting</a>
+            </div>
+        {% endif %}
+
+    </div>
+
+</div>
+
+<script>
+    function scrollChatToBottom() {
+        const area = document.getElementById('chat-scroll-area');
+        if (area) {
+            area.scrollTop = area.scrollHeight;
+        }
+    }
+    document.addEventListener("DOMContentLoaded", scrollChatToBottom);
+    document.body.addEventListener('htmx:afterSwap', function(evt) {
+        if (evt.detail.target.id === 'messages-container') {
+            scrollChatToBottom();
+        }
+    });
+</script>
+{% endblock %}
+
+
+{% block extra_scripts %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script src="{% static 'common/js/payments.js' %}"></script>
+<script src="{% static 'common/js/buyer_chat.js' %}"></script>
+{% endblock %}

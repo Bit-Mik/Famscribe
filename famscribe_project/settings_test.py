@@ -1,0 +1,16 @@
+from .settings import *  # noqa: F403,F401
+ALLOWED_HOSTS = ['testserver','localhost','127.0.0.1']
+EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
+PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+PAYOUTS_ENABLED = True
+RAZORPAY_KEY_ID = 'rzp_test_regression'
+RAZORPAY_KEY_SECRET = 'regression-secret'
+RAZORPAY_WEBHOOK_SECRET = 'regression-webhook-secret'
+
+RAZORPAY_X_KEY_ID = 'rzp_test_payout_regression'
+RAZORPAY_X_KEY_SECRET = 'regression-payout-secret'
+RAZORPAY_X_ACCOUNT_NUMBER = 'regression-account'
+TEST_RUNNER = 'apps.common.test_runner.IsolatedTestRunner'
+STORAGES = {'default': {'BACKEND': 'apps.common.storage.PrivateFileSystemStorage'}, 'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}}
+if DATABASES['default']['ENGINE'].endswith('sqlite3'):
+    DATABASES['default']['TEST'] = {'NAME': '/tmp/famscribe-regression.sqlite3'}

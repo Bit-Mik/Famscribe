@@ -1,0 +1,323 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Dashboard — Famscribe{% endblock %}
+{% block layout_mode %}{% endblock %}
+{% block dashboard_sidebar %}{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+
+    <!-- ── Welcome Header & Public Page Shortcut ──────────────── -->
+    <header class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800">
+        <div>
+            <div class="flex items-center gap-3">
+                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
+                    Welcome back, {{ creator.user.get_full_name|default:creator.user.username }}
+                </h1>
+                {% if creator.is_kyc_verified %}
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd"/>
+                    </svg>
+                    Verified
+                </span>
+                {% else %}
+                <a href="{% url 'accounts:settings_dashboard' %}" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                    KYC Pending
+                </a>
+                {% endif %}
+            </div>
+            <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                Your command center for revenue, community, content, and fan interactions.
+            </p>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <a href="{% url 'accounts:creator_profile' creator.slug %}"
+               target="_blank"
+               class="inline-flex items-center gap-2 px-4 py-2.5 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-xs font-bold rounded-xl hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-all shadow-sm">
+                <span>View Public Page</span>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/>
+                </svg>
+            </a>
+        </div>
+    </header>
+
+    <!-- ── Top 4 KPI Metric Cards ─────────────────────────────── -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        
+        <!-- Net Earnings Card -->
+        <div class="p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-between">
+            <div>
+                <p class="text-[11px] font-bold tracking-widest uppercase text-zinc-400 dark:text-zinc-500">Total Net Earnings</p>
+                <p class="text-3xl font-extrabold text-zinc-900 dark:text-zinc-50 tracking-tight mt-2">
+                    ₹{{ earnings.all_time_inr|floatformat:2 }}
+                </p>
+            </div>
+            <div class="mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between">
+                <span class="text-xs text-zinc-500 dark:text-zinc-400">₹{{ earnings.this_month_inr|floatformat:2 }} this month</span>
+                <a href="{% url 'analytics:earnings' %}" class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:underline">Details →</a>
+            </div>
+        </div>
+
+        <!-- Available Payout Balance Card -->
+        <div class="p-6 bg-zinc-900 dark:bg-zinc-950 border border-zinc-800 rounded-2xl shadow-sm text-white flex flex-col justify-between relative overflow-hidden">
+            <div class="relative z-10">
+                <p class="text-[11px] font-bold tracking-widest uppercase text-zinc-400">Available for Payout</p>
+                <p class="text-3xl font-extrabold text-white tracking-tight mt-2">
+                    ₹{{ available_balance.available_balance_inr|floatformat:2 }}
+                </p>
+            </div>
+            <div class="mt-4 pt-4 border-t border-zinc-800 flex items-center justify-between relative z-10">
+                <span class="text-xs text-zinc-400">Min: ₹500</span>
+                <a href="{% url 'analytics:payouts' %}" class="px-3 py-1 bg-white text-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 text-xs font-bold rounded-lg hover:bg-zinc-100 transition-colors shadow-sm">
+                    Withdraw
+                </a>
+            </div>
+        </div>
+
+        <!-- Active Memberships Card -->
+        <div class="p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-between">
+            <div>
+                <p class="text-[11px] font-bold tracking-widest uppercase text-zinc-400 dark:text-zinc-500">Active Members</p>
+                <p class="text-3xl font-extrabold text-zinc-900 dark:text-zinc-50 tracking-tight mt-2">
+                    {{ audience.active_members }}
+                </p>
+            </div>
+            <div class="mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between">
+                <span class="text-xs text-zinc-500 dark:text-zinc-400">Active membership value: ₹{{ audience.mrr_inr|floatformat:2 }}/30 days</span>
+                <a href="{% url 'products:tier_list' %}" class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:underline">Tiers →</a>
+            </div>
+        </div>
+
+        <!-- Products & Posts Card -->
+        <div class="p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-between">
+            <div>
+                <p class="text-[11px] font-bold tracking-widest uppercase text-zinc-400 dark:text-zinc-500">Products & Content</p>
+                <p class="text-3xl font-extrabold text-zinc-900 dark:text-zinc-50 tracking-tight mt-2">
+                    {{ products_sold_count }} <span class="text-sm font-medium text-zinc-400">sales</span>
+                </p>
+            </div>
+            <div class="mt-4 pt-4 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between">
+                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ active_products_count }} products • {{ recent_posts|length }} posts</span>
+                <a href="{% url 'products:product_list' %}" class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:underline">Products →</a>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ── Quick Action Shortcuts ──────────────────────────────── -->
+    <div class="p-5 bg-zinc-50/70 dark:bg-zinc-900/40 border border-zinc-200 dark:border-zinc-800 rounded-2xl">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-3">Quick Actions</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+            <a href="{% url 'content:post_list' %}" class="p-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:border-zinc-400 dark:hover:border-zinc-600 transition-all text-center flex flex-col items-center gap-1.5 shadow-sm">
+                <svg class="w-5 h-5 text-zinc-700 dark:text-zinc-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100">+ New Post</span>
+            </a>
+            <a href="{% url 'products:product_list' %}" class="p-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:border-zinc-400 dark:hover:border-zinc-600 transition-all text-center flex flex-col items-center gap-1.5 shadow-sm">
+                <svg class="w-5 h-5 text-zinc-700 dark:text-zinc-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
+                <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100">+ Add Product</span>
+            </a>
+            <a href="{% url 'products:tier_list' %}" class="p-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:border-zinc-400 dark:hover:border-zinc-600 transition-all text-center flex flex-col items-center gap-1.5 shadow-sm">
+                <svg class="w-5 h-5 text-zinc-700 dark:text-zinc-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+                <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100">+ New Tier</span>
+            </a>
+            <a href="{% url 'chat:inbox' %}" class="p-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:border-zinc-400 dark:hover:border-zinc-600 transition-all text-center flex flex-col items-center gap-1.5 shadow-sm">
+                <svg class="w-5 h-5 text-zinc-700 dark:text-zinc-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a.75.75 0 01-.974-.974 5.972 5.972 0 011.057-3.035A7.476 7.476 0 013 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/></svg>
+                <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100">Inbox ({{ threads_count }})</span>
+            </a>
+            <a href="{% url 'analytics:payouts' %}" class="p-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:border-zinc-400 dark:hover:border-zinc-600 transition-all text-center flex flex-col items-center gap-1.5 shadow-sm">
+                <svg class="w-5 h-5 text-zinc-700 dark:text-zinc-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"/></svg>
+                <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100">Payouts</span>
+            </a>
+            <a href="{% url 'analytics:analytics' %}" class="p-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:border-zinc-400 dark:hover:border-zinc-600 transition-all text-center flex flex-col items-center gap-1.5 shadow-sm">
+                <svg class="w-5 h-5 text-zinc-700 dark:text-zinc-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+                <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100">Analytics</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- ── Main 2-Column Overview Grid ────────────────────────── -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+        <!-- Left Column: 7-Day Performance & Transactions (lg:col-span-8) -->
+        <div class="lg:col-span-8 space-y-8">
+
+            <!-- 7-Day Revenue Trajectory Card -->
+            <div class="p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm">
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h2 class="text-base font-bold text-zinc-900 dark:text-zinc-100">7-Day Revenue Trajectory</h2>
+                        <p class="text-xs text-zinc-500 mt-0.5">Daily earnings across all monetization streams.</p>
+                    </div>
+                    <span class="text-xs font-semibold text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30 dark:text-emerald-400 px-2.5 py-1 rounded-full">
+                        Live Data
+                    </span>
+                </div>
+
+                <!-- Minimal Bar Chart -->
+                <div class="h-44 flex items-end justify-between gap-3 pt-6 pb-2 border-b border-zinc-100 dark:border-zinc-800/80">
+                    {% for day in daily_chart %}
+                    <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
+                        <div class="text-[10px] font-mono text-zinc-400 dark:text-zinc-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                            ₹{{ day.amount_inr|floatformat:0 }}
+                        </div>
+                        <div class="w-full max-w-[40px] bg-zinc-900 dark:bg-zinc-100 rounded-t-lg transition-all group-hover:bg-zinc-700 dark:group-hover:bg-zinc-300"
+                             style="height: {{ day.height_pct }}%;">
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <!-- X-Axis Labels -->
+                <div class="flex justify-between gap-3 pt-2 text-[11px] font-medium text-zinc-400">
+                    {% for day in daily_chart %}
+                    <div class="flex-1 text-center truncate">{{ day.label }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Recent Supporters & Sales Table -->
+            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden">
+                <div class="p-6 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-bold text-zinc-900 dark:text-zinc-100">Recent Transactions</h2>
+                        <p class="text-xs text-zinc-500 mt-0.5">Latest supporters and orders.</p>
+                    </div>
+                    <a href="{% url 'analytics:earnings' %}" class="text-xs font-bold text-zinc-900 dark:text-zinc-100 hover:underline">
+                        View All →
+                    </a>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-zinc-50/50 dark:bg-zinc-800/40 text-[11px] font-bold uppercase tracking-wider text-zinc-400 border-b border-zinc-100 dark:border-zinc-800">
+                            <tr>
+                                <th class="p-4">Supporter</th>
+                                <th class="p-4">Item</th>
+                                <th class="p-4">Type</th>
+                                <th class="p-4 text-right">Net Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
+                            {% for txn in recent_transactions %}
+                            <tr class="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/20 transition-colors">
+                                <td class="p-4 font-medium text-zinc-900 dark:text-zinc-100">
+                                    {{ txn.buyer_email }}
+                                </td>
+                                <td class="p-4 text-zinc-600 dark:text-zinc-400">
+                                    {% if txn.tier %}{{ txn.tier.title }}{% elif txn.product %}{{ txn.product.title }}{% else %}Direct Message{% endif %}
+                                </td>
+                                <td class="p-4">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                                        {{ txn.transaction_type }}
+                                    </span>
+                                </td>
+                                <td class="p-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                    +{{ txn.earnings_display }}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="p-8 text-center text-zinc-400 text-xs">
+                                    No sales yet. Share your public profile link to start receiving supporters!
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Right Column: Recent Messages & Content Snapshot (lg:col-span-4) -->
+        <div class="lg:col-span-4 space-y-6">
+
+            <!-- Recent Fan Messages Card -->
+            <div class="p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Recent Messages</h2>
+                    <a href="{% url 'chat:inbox' %}" class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:underline">
+                        Open Inbox →
+                    </a>
+                </div>
+
+                <div class="space-y-3">
+                    {% for thread in recent_threads %}
+                    <a href="{% url 'chat:inbox_thread' thread.id %}" class="block p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors border border-zinc-100 dark:border-zinc-800">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">
+                                {{ thread.buyer_name|default:thread.buyer_email }}
+                            </span>
+                            <span class="text-[10px] text-zinc-400 font-mono">{{ thread.updated_at|date:"M j" }}</span>
+                        </div>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                            {{ thread.messages.last.body|default:"Started a conversation." }}
+                        </p>
+                    </a>
+                    {% empty %}
+                    <p class="text-xs text-zinc-400 py-4 text-center">No fan messages yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Latest Posts Card -->
+            <div class="p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Latest Posts</h2>
+                    <a href="{% url 'content:post_list' %}" class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:underline">
+                        Manage →
+                    </a>
+                </div>
+
+                <div class="space-y-3">
+                    {% for post in recent_posts %}
+                    <div class="p-3 rounded-xl border border-zinc-100 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/30 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-zinc-900 dark:text-zinc-100 truncate">{{ post.title }}</p>
+                            <p class="text-[10px] text-zinc-400 mt-0.5">{{ post.created_at|date:"M j, Y" }}</p>
+                        </div>
+                        {% if post.tier %}
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300 font-medium whitespace-nowrap">
+                            {{ post.tier.title }}
+                        </span>
+                        {% else %}
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 font-medium whitespace-nowrap">
+                            Public
+                        </span>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <p class="text-xs text-zinc-400 py-4 text-center">No posts published yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Bank & Payout Status Card -->
+            <div class="p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm">
+                <h2 class="text-sm font-bold text-zinc-900 dark:text-zinc-100 mb-2">Payout Method</h2>
+                {% if bank_account %}
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-bold text-zinc-800 dark:text-zinc-200">{{ bank_account.account_holder_name }}</p>
+                        <p class="text-[11px] text-zinc-500 font-mono mt-0.5">A/C: ••••{{ bank_account.account_number|slice:"-4:" }} ({{ bank_account.ifsc_code }})</p>
+                    </div>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">
+                        Linked
+                    </span>
+                </div>
+                {% else %}
+                <p class="text-xs text-zinc-400 mb-3">No bank account linked for payouts.</p>
+                <a href="{% url 'accounts:settings_dashboard' %}" class="inline-block text-xs font-bold text-zinc-900 dark:text-zinc-100 hover:underline">
+                    + Link Bank Account in Settings →
+                </a>
+                {% endif %}
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}

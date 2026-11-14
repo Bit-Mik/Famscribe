@@ -1,0 +1,163 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}Earnings — Famscribe Dashboard{% endblock %}
+{% block layout_mode %}{% endblock %}
+{% block dashboard_sidebar %}{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-8">
+    
+    <!-- Header & Subtitle -->
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Earnings</h1>
+            <p class="text-[14px] text-zinc-500 dark:text-zinc-400 mt-1">Real-time creator earnings, revenue streams, and transaction logs.</p>
+        </div>
+        
+        <div class="flex items-center gap-2">
+            <a href="{% url 'analytics:payouts' %}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-[13px] font-bold rounded-xl hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-all shadow-sm cursor-pointer">
+                <span>Payouts Hub</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+            </a>
+        </div>
+    </header>
+
+    <!-- Available Balance (Primary Highlight) -->
+    <div class="p-6 md:p-8 bg-zinc-900 dark:bg-zinc-950 border border-zinc-800 rounded-2xl shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative overflow-hidden group">
+        <!-- Glow Effect -->
+        <div class="absolute -right-20 -bottom-20 w-64 h-64 bg-zinc-800/50 dark:bg-white/5 rounded-full blur-3xl group-hover:bg-white/10 transition-colors duration-700 pointer-events-none"></div>
+        
+        <div class="relative z-10">
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-400 mb-2">Available for Payout</h3>
+            <p class="text-4xl md:text-5xl font-extrabold text-white tracking-tight">₹{{ available_balance|floatformat:2 }}</p>
+            <p class="text-[13px] text-zinc-400 mt-2 font-medium">Unclaimed balance ready for withdrawal</p>
+        </div>
+        
+        <div class="relative z-10">
+            <a href="{% url 'analytics:payouts' %}" class="inline-flex items-center gap-2 px-6 py-3 bg-white text-zinc-900 text-[14px] font-bold rounded-xl hover:bg-zinc-100 active:scale-95 transition-all shadow-sm">
+                Request Payout
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25"/></svg>
+            </a>
+        </div>
+    </div>
+
+    <!-- Secondary Stats -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-center h-36 card-hover">
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">This Month</h3>
+            <p class="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">₹{{ this_month|floatformat:2 }}</p>
+            <p class="text-[12px] text-zinc-500 dark:text-zinc-500 mt-1 font-medium">Credited since 1st of this month</p>
+        </div>
+        
+        <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-center h-36 card-hover">
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">All-Time Earnings</h3>
+            <p class="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">₹{{ total_earnings|floatformat:2 }}</p>
+            <p class="text-[12px] text-zinc-500 dark:text-zinc-500 mt-1 font-medium">Gross creator share (85%)</p>
+        </div>
+        
+        <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-center h-36 card-hover relative overflow-hidden">
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">Active Subscribers</h3>
+            <p class="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">{{ active_subscribers }}</p>
+            <p class="text-[12px] text-zinc-500 dark:text-zinc-500 mt-1 font-medium">Supporters active in past 30 days</p>
+            <svg class="absolute right-6 top-1/2 -translate-y-1/2 w-8 h-8 text-zinc-100 dark:text-zinc-900 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
+        </div>
+    </div>
+
+    <!-- Earnings Over Time Chart Area -->
+    <div class="p-6 md:p-8 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm min-h-[300px] flex flex-col justify-between">
+        <div>
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">Earnings Over Past 7 Days</h3>
+            <p class="text-2xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">₹{{ this_month|floatformat:2 }}</p>
+            <p class="text-[13px] text-zinc-500 dark:text-zinc-500 mt-1">Daily net earnings trajectory</p>
+        </div>
+        
+        <!-- Minimal Data-Driven CSS Bar Chart -->
+        <div class="w-full h-44 border-b border-zinc-100 dark:border-zinc-900 flex items-end justify-between gap-3 px-4 pb-0 mt-8">
+            {% for bar in chart_data %}
+            <div class="flex-1 flex flex-col items-center group relative h-full justify-end">
+                <!-- Tooltip -->
+                <div class="absolute -top-9 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-[11px] font-bold py-1 px-2.5 rounded shadow opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-20">
+                    {{ bar.date }}: ₹{{ bar.amount_inr|floatformat:2 }}
+                </div>
+                <!-- Dynamic Bar -->
+                <div class="w-full max-w-[48px] rounded-t-md transition-all duration-300 {% if bar.amount_inr > 0 %}bg-zinc-900 dark:bg-zinc-100 group-hover:bg-emerald-500 dark:group-hover:bg-emerald-400{% else %}bg-zinc-100 dark:bg-zinc-900/60{% endif %}"
+                     style="height: {{ bar.height_pct }}%;">
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <div class="flex justify-between items-center mt-3 text-[11px] font-semibold text-zinc-400">
+            {% for bar in chart_data %}
+            <span class="flex-1 text-center">{{ bar.label }}</span>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Revenue Breakdown -->
+    <div class="space-y-4">
+        <div class="flex justify-between items-end border-b border-zinc-200 dark:border-zinc-800 pb-3 px-2">
+            <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400">Revenue Breakdown</h3>
+            <span class="text-[13px] font-bold text-zinc-900 dark:text-zinc-100">₹{{ total_earnings|floatformat:2 }} total</span>
+        </div>
+        
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div class="p-4 bg-zinc-50 dark:bg-zinc-900/50 rounded-xl border border-zinc-100 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors">
+                <p class="text-[12px] text-zinc-500 font-medium mb-1">Memberships</p>
+                <p class="text-xl font-bold text-zinc-900 dark:text-zinc-100">₹{{ memberships_earnings|floatformat:2 }}</p>
+            </div>
+            <div class="p-4 bg-zinc-50 dark:bg-zinc-900/50 rounded-xl border border-zinc-100 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors">
+                <p class="text-[12px] text-zinc-500 font-medium mb-1">Digital Products</p>
+                <p class="text-xl font-bold text-zinc-900 dark:text-zinc-100">₹{{ products_earnings|floatformat:2 }}</p>
+            </div>
+            <div class="p-4 bg-zinc-50 dark:bg-zinc-900/50 rounded-xl border border-zinc-100 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors">
+                <p class="text-[12px] text-zinc-500 font-medium mb-1">Direct Messages</p>
+                <p class="text-xl font-bold text-zinc-900 dark:text-zinc-100">₹{{ messaging_earnings|floatformat:2 }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Earnings Table -->
+    <div class="bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden mt-8">
+        <div class="px-6 py-5 border-b border-zinc-200 dark:border-zinc-800">
+            <h2 class="text-[15px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">Recent Transactions</h2>
+        </div>
+        
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-zinc-50 dark:bg-zinc-900/50">
+                        <th class="px-6 py-3 text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400">Date</th>
+                        <th class="px-6 py-3 text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400">Buyer</th>
+                        <th class="px-6 py-3 text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400">Type</th>
+                        <th class="px-6 py-3 text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 text-right">Net Earned</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+                    {% if recent_transactions %}
+                        {% for txn in recent_transactions %}
+                        <tr class="hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors">
+                            <td class="px-6 py-4 text-[13px] text-zinc-600 dark:text-zinc-400 font-medium">{{ txn.created_at|date:"d M Y, h:i A" }}</td>
+                            <td class="px-6 py-4 text-[14px] font-bold text-zinc-900 dark:text-zinc-100">{{ txn.buyer_email|truncatechars:25 }}</td>
+                            <td class="px-6 py-4">
+                                <span class="inline-flex items-center px-2 py-1 rounded text-[11px] font-bold tracking-wide uppercase bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-500/20">
+                                    {{ txn.get_transaction_type_display }}
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-[14px] font-bold text-zinc-900 dark:text-zinc-100 text-right">{{ txn.earnings_display }}</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="px-6 py-12 text-center">
+                            <p class="text-[14px] text-zinc-500 dark:text-zinc-400 font-medium">No recent transactions to display.</p>
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
