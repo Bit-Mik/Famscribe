@@ -1,0 +1,8 @@
+[Unit]
+Description=Process due Famscribe wallet renewals
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+Unit=wallet-renewals.service
+[Install]
+WantedBy=timers.target

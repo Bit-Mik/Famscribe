@@ -1,0 +1,37 @@
+<nav aria-label="Account navigation" class="flex flex-col text-[13px] font-medium text-zinc-700 dark:text-zinc-300">
+    {% if can_use_creator_view %}
+    <div class="p-2 mb-2 border-b border-zinc-200 dark:border-zinc-800">
+        <p class="text-[11px] font-semibold text-zinc-500 mb-2">Your view</p>
+        <div role="group" aria-label="Choose your view" data-account-switcher class="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 dark:bg-zinc-950 p-1">
+            <form method="post" action="{% url 'accounts:switch_account_view' %}">{% csrf_token %}<input type="hidden" name="view" value="creator"><button type="submit" aria-pressed="{% if account_view == 'creator' %}true{% else %}false{% endif %}" class="w-full rounded-lg py-2 px-2 text-xs font-semibold transition-colors {% if account_view == 'creator' %}bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-sm{% else %}text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100{% endif %}">Creator</button></form>
+            <form method="post" action="{% url 'accounts:switch_account_view' %}">{% csrf_token %}<input type="hidden" name="view" value="member"><button type="submit" aria-pressed="{% if account_view == 'member' %}true{% else %}false{% endif %}" class="w-full rounded-lg py-2 px-2 text-xs font-semibold transition-colors {% if account_view == 'member' %}bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-sm{% else %}text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100{% endif %}">Member</button></form>
+        </div>
+        {% if account_email %}<p class="mt-2 text-xs text-zinc-500 break-all">{{ account_email }}</p>{% endif %}
+    </div>
+    {% elif verified_buyer_email %}
+    <p class="px-3 pt-2 pb-1 text-xs font-semibold text-zinc-500">Member view</p>
+    {% endif %}
+
+    {% if account_view == 'creator' and can_use_creator_view %}
+        {% include 'common/creator_navigation.html' %}
+    {% else %}
+        <a href="{% url 'home' %}" class="rounded-xl px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">Explore</a>
+        {% if verified_buyer_email or user.is_authenticated %}
+        <a href="{% url 'accounts:buyer_settings' %}" class="rounded-xl px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">My library</a>
+        <a href="{% url 'accounts:buyer_settings' %}#memberships" class="rounded-xl px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">My memberships</a>
+        <a href="{% url 'accounts:buyer_settings' %}#products" class="rounded-xl px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">My downloads</a>
+        <a href="{% url 'accounts:buyer_settings' %}#transactions" class="rounded-xl px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">Payment history</a>
+        <a href="{% url 'wallet:home' %}" class="rounded-xl px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">Wallet</a>
+        {% else %}
+        <a href="{% url 'accounts:buyer_signin' %}" class="rounded-xl px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">Sign in</a>
+        {% endif %}
+        <a href="{% url 'help' %}" class="rounded-xl px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">Help</a>
+        <a href="{% url 'support' %}" class="rounded-xl px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800">Contact support</a>
+        {% if not can_use_creator_view %}<div class="h-px bg-zinc-200 dark:bg-zinc-800 my-1 mx-2"></div><a href="{% url 'accounts:start_creating' %}" class="rounded-xl px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 font-semibold">Start creating</a>{% endif %}
+    {% endif %}
+
+    {% if user.is_authenticated or verified_buyer_email %}
+    <div class="h-px bg-zinc-200 dark:bg-zinc-800 my-1 mx-2"></div>
+    <form method="post" action="{% url 'accounts:buyer_logout' %}">{% csrf_token %}<button type="submit" class="w-full rounded-xl px-3 py-2.5 text-left text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10">Log out</button></form>
+    {% endif %}
+</nav>

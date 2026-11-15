@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}{{ post.title }} — {{ creator.user.get_full_name|default:creator.slug }}{% endblock %}
+{% block meta_description %}{% if post.public_teaser %}{{ post.public_teaser|truncatechars:160 }}{% else %}A post by {{ creator.user.get_full_name|default:creator.slug }} on Famscribe.{% endif %}{% endblock %}
+{% block extra_head %}<link rel="canonical" href="{{ canonical_url }}">{% endblock %}
+{% block content %}
+<article class="max-w-3xl mx-auto space-y-6 break-words">
+{% if creator.user.is_active %}<a class="text-sm underline" href="{% url 'accounts:creator_profile' creator.slug %}">← {{ creator.user.get_full_name|default:creator.slug }}</a>{% endif %}
+<header><p class="text-sm text-zinc-500">{% if post.tier_id %}{{ post.tier.title }} members{% else %}Public post{% endif %} · {{ post.created_at|date:'M j, Y' }}</p><h1 class="text-3xl font-bold mt-3">{{ post.title }}</h1></header>
+{% if unlocked %}
+{% if owner %}<p class="text-sm text-zinc-500">You’re viewing your own post.</p>{% endif %}
+<div class="whitespace-pre-wrap leading-relaxed">{{ post.body }}</div>
+{% if post.media_file %}<div>{% if post.media_type %}<video controls playsinline class="w-full rounded-xl"><source src="{{ post.media_file.url }}" type="{{ post.media_type }}"></video>{% elif post.media_is_image %}<img class="max-w-full rounded-xl" src="{{ post.media_file.url }}" alt="{{ post.title }}">{% else %}<a class="underline" href="{{ post.media_file.url }}">Download attachment</a>{% endif %}</div>{% endif %}
+{% else %}
+{% if post.public_teaser %}<p class="whitespace-pre-wrap leading-relaxed">{{ post.public_teaser }}</p>{% endif %}
+<section class="border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 sm:p-8 space-y-4" data-locked-post>
+<h2 class="text-xl font-bold">Keep reading with {{ post.tier.title }}</h2><p class="text-zinc-500">This post is included in the {{ post.tier.title }} membership. Memberships give 30 days of access and renew only when you choose.</p>
+{% if can_join %}<a class="inline-flex px-5 py-3 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold" href="{{ offer_url }}">View membership · {{ post.tier.price_display }}</a>{% else %}<p>This membership is no longer available to join.</p>{% endif %}
+</section>{% endif %}
+<div class="flex flex-wrap gap-4 text-sm"><a class="underline" href="{% url 'help' %}">Membership help</a><a class="underline" href="{% url 'support' %}">Get support</a></div>
+</article>{% endblock %}

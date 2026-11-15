@@ -11,6 +11,17 @@ class Transaction(models.Model):
     Supports split-payment tracking for platform revenue.
     """
 
+    return_post = models.ForeignKey(
+        'content.Post',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='entry_purchases',
+    )
+    payment_source = models.CharField(max_length=20, default='gateway', editable=False)
+    wallet_renewal_consent_at = models.DateTimeField(null=True, blank=True, editable=False)
+    wallet_renewal_processed_at = models.DateTimeField(null=True, blank=True, editable=False)
+
     # ── Transaction Status Choices ──────────────────────────────
     class Status(models.TextChoices):
         PENDING = 'pending', 'Pending'
@@ -28,7 +39,7 @@ class Transaction(models.Model):
         db_index=True,
         help_text='Internal unique reference for this transaction.',
     )
-    
+
     # ── Transaction Type ────────────────────────────────────────
     class TransactionType(models.TextChoices):
         PRODUCT = 'product', 'Product'
@@ -39,7 +50,7 @@ class Transaction(models.Model):
         max_length=20,
         choices=TransactionType.choices,
         default=TransactionType.MEMBERSHIP,
-        help_text='The type of earning: Product, Membership, or Messaging.'
+        help_text='The type of earning: Product, Membership, or Messaging.',
     )
 
     # ── Relationships ───────────────────────────────────────────
@@ -121,10 +132,26 @@ class Transaction(models.Model):
         verbose_name = 'Transaction'
         verbose_name_plural = 'Transactions'
         constraints = [
-            models.UniqueConstraint(fields=['gateway_transaction_id'], condition=~models.Q(gateway_transaction_id=''), name='unique_gateway_order'),
-            models.UniqueConstraint(fields=['gateway_payment_id'], condition=~models.Q(gateway_payment_id=''), name='unique_gateway_payment'),
-            models.CheckConstraint(condition=models.Q(total_amount_paid=models.F('platform_fee_taken') + models.F('creator_earnings')), name='transaction_fee_split'),
-            models.CheckConstraint(condition=models.Q(refunded_amount__lte=models.F('total_amount_paid')), name='refund_lte_payment'),
+            models.UniqueConstraint(
+                fields=['gateway_transaction_id'],
+                condition=~models.Q(gateway_transaction_id=''),
+                name='unique_gateway_order',
+            ),
+            models.UniqueConstraint(
+                fields=['gateway_payment_id'],
+                condition=~models.Q(gateway_payment_id=''),
+                name='unique_gateway_payment',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    total_amount_paid=models.F('platform_fee_taken') + models.F('creator_earnings')
+                ),
+                name='transaction_fee_split',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(refunded_amount__lte=models.F('total_amount_paid')),
+                name='refund_lte_payment',
+            ),
         ]
         indexes = [
             # Composite index for creator dashboard queries:
@@ -157,11 +184,19 @@ class Transaction(models.Model):
         """Human-readable creator earnings. Used in templates."""
         return f'₹{self.creator_earnings / 100:,.2f}'
 
+    @property
+    def refund_display(self):
+        return f'₹{self.refunded_amount / 100:,.2f}'
+
 
 class MembershipPeriod(models.Model):
-    transaction = models.OneToOneField(Transaction, on_delete=models.PROTECT, related_name='membership_period')
+    transaction = models.OneToOneField(
+        Transaction, on_delete=models.PROTECT, related_name='membership_period'
+    )
     creator = models.ForeignKey('accounts.Creator', on_delete=models.PROTECT)
-    tier = models.ForeignKey('products.MembershipTier', on_delete=models.PROTECT, related_name='membership_periods')
+    tier = models.ForeignKey(
+        'products.MembershipTier', on_delete=models.PROTECT, related_name='membership_periods'
+    )
     buyer_email = models.EmailField(db_index=True)
     starts_at = models.DateTimeField()
     expires_at = models.DateTimeField(db_index=True)
@@ -170,6 +205,7 @@ class MembershipPeriod(models.Model):
     @property
     def access_status(self):
         from django.utils import timezone
+
         if self.revoked_at or self.transaction.status != Transaction.Status.SUCCESSFUL:
             return 'Ended'
         if self.expires_at <= timezone.now():
@@ -177,10 +213,24 @@ class MembershipPeriod(models.Model):
         return 'Upcoming' if self.starts_at > timezone.now() else 'Active'
 
     class Meta:
-        indexes = [models.Index(fields=['creator', 'buyer_email', 'expires_at'], name='membership_access_idx')]
+        indexes = [
+            models.Index(
+                fields=['creator', 'buyer_email', 'expires_at'], name='membership_access_idx'
+            )
+        ]
 
 
 class GatewayEvent(models.Model):
     event_id = models.CharField(max_length=255, unique=True)
     event_type = models.CharField(max_length=100)
     processed_at = models.DateTimeField(auto_now_add=True)
+
+
+from apps.payments.wallet_models import (  # noqa: E402,F401
+    Wallet,
+    WalletAllocation,
+    WalletEntry,
+    WalletReview,
+    WalletSubscription,
+    WalletTopUp,
+)

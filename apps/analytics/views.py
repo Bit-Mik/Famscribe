@@ -1,14 +1,15 @@
-from django.shortcuts import render, redirect
-from apps.common.security import creator_required
+import uuid
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from apps.analytics import services
 from apps.analytics.models import Payout
+from apps.common.security import creator_required
 from apps.common.utils import money_to_paise
-from django.core.paginator import Paginator
-import uuid
 
 
 @creator_required
@@ -16,6 +17,10 @@ def dashboard_overview_view(request):
     """Creator Command Center & Executive Overview Dashboard."""
     creator = request.creator
     context = services.get_dashboard_overview(creator)
+    from apps.accounts.onboarding import setup_checklist
+
+    context['setup'] = setup_checklist(creator)
+    context.update(bank_details_context(creator))
     return render(request, 'analytics/dashboard_overview.html', context)
 
 
@@ -43,11 +48,32 @@ def earnings_view(request):
 
 @creator_required
 def payouts_view(request):
+    return render(request, 'analytics/dashboard_payouts.html', payouts_context(request))
+
+
+def payouts_context(request):
     """Dashboard view for Payouts and withdrawal requests."""
     creator = request.creator
     payout_info = services.get_payout_balance(creator)
-    payouts = Paginator(Payout.objects.filter(creator=creator).order_by('-requested_at'), 30).get_page(request.GET.get('page'))
+    payouts = Paginator(
+        Payout.objects.filter(creator=creator).order_by('-requested_at'), 30
+    ).get_page(request.GET.get('page'))
     bank_account = getattr(creator, 'bank_account', None)
+    requirement = (
+        'Complete identity review'
+        if not creator.is_kyc_verified
+        else 'Add bank details'
+        if not bank_account
+        else 'Bank review pending'
+        if bank_account.review_status == 'pending'
+        else 'Update your bank details'
+        if bank_account.review_status == 'rejected'
+        else 'Bank check pending'
+        if not bank_account.is_payout_ready
+        else f'Min. ₹{payout_info["min_payout_inr"]:.0f} required'
+        if payout_info['available_balance_paise'] < payout_info['min_payout_inr'] * 100
+        else 'Payouts are not available yet'
+    )
 
     context = {
         'payout_ready': payout_info['available_balance_inr'],
@@ -59,8 +85,32 @@ def payouts_view(request):
         'bank_account': bank_account,
         'payout_reference': str(uuid.uuid4()),
         'page_obj': payouts,
+        'payout_requirement': requirement,
     }
-    return render(request, 'analytics/dashboard_payouts.html', context)
+    context.update(bank_details_context(creator))
+    return context
+
+
+def bank_details_context(creator):
+    from apps.accounts.forms import BankAccountForm
+
+    bank_account = getattr(creator, 'bank_account', None)
+    bank_form = BankAccountForm(
+        initial={
+            'account_holder_name': bank_account.account_holder_name,
+            'ifsc_code': bank_account.ifsc_code,
+            'bank_name': bank_account.bank_name,
+            'branch_name': bank_account.branch_name,
+            'account_type': bank_account.account_type,
+        }
+        if bank_account
+        else {}
+    )
+    return {
+        'bank_account': bank_account,
+        'bank_form': bank_form,
+        'bank_reviews': bank_account.reviews.all()[:5] if bank_account else [],
+    }
 
 
 @creator_required
@@ -71,7 +121,9 @@ def request_payout_view(request):
 
     try:
         amount_paise = money_to_paise(request.POST.get('amount', ''))
-        payout = services.request_payout(creator, amount_paise, request.POST.get('notes', ''), request.POST.get('reference_id'))
+        payout = services.request_payout(
+            creator, amount_paise, request.POST.get('notes', ''), request.POST.get('reference_id')
+        )
         messages.success(request, f'Payout request #{payout.pk} reserved successfully.')
     except ValidationError as error:
         messages.error(request, error.messages[0])

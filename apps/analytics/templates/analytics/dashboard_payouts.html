@@ -1,4 +1,4 @@
-{% extends "dashboard_base.html" %}
+{% extends "dashboard_base.html" %}{% load static %}
 
 {% block title %}Payouts — Famscribe Dashboard{% endblock %}
 {% block layout_mode %}{% endblock %}
@@ -15,9 +15,9 @@
         </div>
         
         <div class="flex items-center gap-3">
-            <a href="{% url 'accounts:settings_dashboard' %}" class="px-4 py-2 border border-zinc-200 dark:border-zinc-800 rounded-xl text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
+            <button type="button" data-open-bank class="px-4 py-2 border border-zinc-200 dark:border-zinc-800 rounded-xl text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
                 Bank Settings
-            </a>
+            </button>
         </div>
     </header>
 
@@ -34,7 +34,7 @@
             <p class="text-4xl md:text-5xl font-extrabold text-white tracking-tight">₹{{ payout_ready|floatformat:2 }}</p>
             <div class="flex flex-wrap items-center gap-3 mt-2">
                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md {% if can_request_payout %}bg-emerald-500/10 text-emerald-400 border-emerald-500/20{% else %}bg-zinc-800 text-zinc-400 border-zinc-700{% endif %} text-[12px] font-bold border">
-                    {% if can_request_payout %}Ready for withdrawal{% else %}Min. ₹{{ min_payout_inr|floatformat:0 }} required{% endif %}
+                    {% if can_request_payout %}Ready for withdrawal{% else %}{{ payout_requirement }}{% endif %}
                 </span>
                 <p class="text-[13px] text-zinc-400 font-medium">Lifetime earned: ₹{{ total_earned|floatformat:2 }}</p>
             </div>
@@ -47,8 +47,8 @@
                     Request Payout
                 </button>
             {% else %}
-                <button disabled title="Minimum balance of ₹{{ min_payout_inr }} required" class="inline-flex items-center gap-2 px-6 py-3.5 bg-zinc-800 text-zinc-500 text-[14px] font-bold rounded-xl cursor-not-allowed border border-zinc-700/50">
-                    Request Payout (Min ₹{{ min_payout_inr|floatformat:0 }})
+                <button disabled title="{{ payout_requirement }}" class="inline-flex items-center gap-2 px-6 py-3.5 bg-zinc-800 text-zinc-500 text-[14px] font-bold rounded-xl cursor-not-allowed border border-zinc-700/50">
+                    Request Payout
                 </button>
             {% endif %}
         </div>
@@ -59,7 +59,7 @@
         <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-center h-36 card-hover">
             <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">Available Now</h3>
             <p class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight">₹{{ payout_ready|floatformat:2 }}</p>
-            <p class="text-[12px] text-zinc-500 mt-1 font-medium">Ready to transfer</p>
+            <p class="text-[12px] text-zinc-500 mt-1 font-medium">{% if can_request_payout %}Ready to transfer{% else %}{{ payout_requirement }}{% endif %}</p>
         </div>
         <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col justify-center h-36 card-hover">
             <h3 class="text-[11px] font-bold tracking-widest uppercase text-zinc-500 dark:text-zinc-400 mb-2">Claimed / Processing</h3>
@@ -133,8 +133,8 @@
                 <div class="flex items-center justify-between mb-4">
                     <h2 class="text-[15px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">Disbursement Account</h2>
                     {% if bank_account %}
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold uppercase border border-emerald-200 dark:border-emerald-500/20">
-                        Linked
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full {% if bank_account.is_payout_ready %}bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20{% else %}bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/20{% endif %} text-[11px] font-bold uppercase border">
+                        {% if bank_account.is_payout_ready %}Ready{% else %}{{ bank_account.get_review_status_display }}{% endif %}
                     </span>
                     {% else %}
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-bold uppercase border border-amber-200 dark:border-amber-500/20">
@@ -144,6 +144,12 @@
                 </div>
 
                 {% if bank_account %}
+                <div data-bank-review-state class="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 mb-4 space-y-2">
+                <h3 class="font-semibold text-sm">{% if bank_account.review_status == 'pending' %}Awaiting our review{% elif bank_account.review_status == 'rejected' %}Bank details need changes{% else %}Bank details approved{% endif %}</h3>
+                <p class="text-sm text-zinc-500">{% if bank_account.review_status == 'pending' %}We’ll review your bank details before allowing payouts. Check this page for an update.{% elif bank_account.review_status == 'rejected' %}Please read our message below and submit corrected details.{% elif bank_account.is_verified %}Your bank check is complete.{% else %}Our review is complete. The separate bank check must finish before payouts can be requested.{% endif %}</p>
+                {% if bank_account.review_reason %}<p class="text-sm whitespace-pre-wrap"><strong>Message from our team:</strong> {{ bank_account.review_reason }}</p>{% endif %}
+                {% if bank_account.verification_error and bank_account.review_status == 'approved' %}<p class="text-sm text-amber-700 dark:text-amber-400">The bank check needs attention. Our team can review it; your saved details remain unchanged.</p>{% endif %}
+                </div>
                 <div class="p-4 bg-zinc-50 dark:bg-zinc-900/60 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2">
                     <p class="text-[12px] font-semibold text-zinc-400 uppercase tracking-wider">Account Holder</p>
                     <p class="text-[14px] font-bold text-zinc-900 dark:text-zinc-100">{{ bank_account.account_holder_name }}</p>
@@ -162,14 +168,17 @@
                 {% endif %}
             </div>
 
-            <a href="{% url 'accounts:settings_dashboard' %}" class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-[13px] font-bold rounded-xl transition-colors">
+            {% if bank_reviews %}<details class="text-sm"><summary class="cursor-pointer font-semibold">Previous review messages</summary><div class="space-y-3 mt-3">{% for review in bank_reviews %}<div class="border-t border-zinc-200 dark:border-zinc-800 pt-3"><p class="text-zinc-500">{{ review.get_decision_display }} · {{ review.created_at|date:'M j, Y, g:i a' }}</p>{% if review.reason %}<p class="whitespace-pre-wrap mt-1">{{ review.reason }}</p>{% endif %}</div>{% endfor %}</div></details>{% endif %}
+            <button type="button" data-open-bank class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 text-zinc-900 dark:text-zinc-100 text-[13px] font-bold rounded-xl transition-colors">
                 {% if bank_account %}Update Bank Details{% else %}Add Bank Account{% endif %}
-            </a>
+            </button>
         </div>
 
     </div>
 
 </div>
+
+{% include 'accounts/includes/bank_details_dialog.html' %}
 
 <!-- Payout Request Modal -->
 <div id="payout-modal-backdrop" class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm hidden opacity-0 transition-opacity duration-200" onclick="closePayoutModal()"></div>
@@ -248,3 +257,4 @@ function closePayoutModal() {
 </script>
 {% include 'pagination.html' %}
 {% endblock %}
+{% block extra_scripts %}<script src="{% static 'common/js/bank_details.js' %}" defer></script>{% endblock %}

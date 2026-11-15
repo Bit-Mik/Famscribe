@@ -31,6 +31,7 @@
                 class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-y">{{ form.body.value|default:post.body }}</textarea>
         </div>
 
+        <div><label for="{{ form.public_teaser.id_for_label }}" class="block text-sm font-semibold mb-2">Public preview (optional)</label>{{ form.public_teaser }}<p class="text-sm text-zinc-500 mt-2">Everyone can read this preview. Keep member-only details in Content above.</p></div>
         <div>
             <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Audience Access Tier</label>
             <select name="tier" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">

@@ -1,9 +1,28 @@
 if (!window.famscribeDashboardAttached) {
     window.famscribeDashboardAttached = true;
 
+    const closeMenu = (restoreFocus = false) => {
+        const menu = document.getElementById('dropdown-menu');
+        const button = document.getElementById('hamburger-btn');
+        if (!menu || !button) return;
+        menu.classList.remove('opacity-100', 'scale-100');
+        menu.classList.add('hidden', 'opacity-0', 'scale-95');
+        button.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) button.focus();
+    };
+    document.addEventListener('keydown', (event) => {
+        if (
+            event.key === 'Escape' &&
+            document.getElementById('hamburger-btn')?.getAttribute('aria-expanded') === 'true'
+        ) {
+            closeMenu(true);
+        }
+    });
+
     document.addEventListener('click', (e) => {
         // Theme Toggle
-        const themeToggle = e.target.closest('#theme-toggle') || e.target.closest('#theme-toggle-mobile');
+        const themeToggle =
+            e.target.closest('#theme-toggle') || e.target.closest('#theme-toggle-mobile');
         if (themeToggle) {
             const html = document.documentElement;
             if (html.classList.contains('dark')) {
@@ -24,29 +43,25 @@ if (!window.famscribeDashboardAttached) {
             e.stopPropagation();
             const isHidden = dropdownMenu.classList.contains('hidden');
             if (isHidden) {
+                hamburgerBtn.setAttribute('aria-expanded', 'true');
                 dropdownMenu.classList.remove('hidden');
-                setTimeout(() => {
-                    dropdownMenu.classList.remove('opacity-0', 'scale-95');
-                    dropdownMenu.classList.add('opacity-100', 'scale-100');
-                }, 10);
+                dropdownMenu.classList.remove('opacity-0', 'scale-95');
+                dropdownMenu.classList.add('opacity-100', 'scale-100');
             } else {
-                dropdownMenu.classList.remove('opacity-100', 'scale-100');
-                dropdownMenu.classList.add('opacity-0', 'scale-95');
-                setTimeout(() => {
-                    dropdownMenu.classList.add('hidden');
-                }, 200);
+                closeMenu();
             }
+            return;
+        }
+
+        if (dropdownMenu && dropdownMenu.contains(e.target) && e.target.closest('a[href]')) {
+            closeMenu();
             return;
         }
 
         // Click outside dropdown
         if (dropdownMenu && !dropdownMenu.contains(e.target)) {
             if (!dropdownMenu.classList.contains('hidden')) {
-                dropdownMenu.classList.remove('opacity-100', 'scale-100');
-                dropdownMenu.classList.add('opacity-0', 'scale-95');
-                setTimeout(() => {
-                    dropdownMenu.classList.add('hidden');
-                }, 200);
+                closeMenu();
             }
         }
     });

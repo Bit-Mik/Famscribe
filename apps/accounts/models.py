@@ -17,11 +17,12 @@ Key Design Decisions:
 """
 
 import uuid
+
 from django.conf import settings
-from django.utils import timezone
-from apps.common.utils import validate_kyc_file
 from django.db import models
 from django.utils.text import slugify
+
+from apps.common.utils import validate_kyc_file
 
 
 class Creator(models.Model):
@@ -38,6 +39,15 @@ class Creator(models.Model):
         PENDING = 'pending', 'Pending Verification'
         VERIFIED = 'verified', 'Verified'
         REJECTED = 'rejected', 'Rejected'
+
+    kyc_review_reason = models.TextField(blank=True, max_length=1000)
+    identity_revision = models.PositiveIntegerField(default=1, editable=False)
+    suspended_at = models.DateTimeField(null=True, blank=True)
+    suspension_reason = models.TextField(blank=True, max_length=1000)
+
+    @property
+    def is_available(self):
+        return self.user.is_active and not self.closed_at and not self.suspended_at
 
     # ── Relationships ───────────────────────────────────────────
     user = models.OneToOneField(
@@ -57,24 +67,28 @@ class Creator(models.Model):
     bio = models.TextField(
         blank=True,
         default='',
-        help_text='Short biography displayed on the creator\'s public profile.',
+        help_text="Short biography displayed on the creator's public profile.",
     )
     profile_picture = models.ImageField(
         upload_to='creators/profiles/',
         blank=True,
         null=True,
-        help_text='Circular avatar for the creator profile.'
+        help_text='Circular avatar for the creator profile.',
     )
     banner_image = models.ImageField(
         upload_to='creators/banners/',
         blank=True,
         null=True,
-        help_text='Banner image displayed at the top of the profile.'
+        help_text='Banner image displayed at the top of the profile.',
     )
 
     # ── Social Media Links ──────────────────────────────────────
-    twitter_url = models.URLField(blank=True, default='', help_text='Link to your X (Twitter) profile')
-    instagram_url = models.URLField(blank=True, default='', help_text='Link to your Instagram profile')
+    twitter_url = models.URLField(
+        blank=True, default='', help_text='Link to your X (Twitter) profile'
+    )
+    instagram_url = models.URLField(
+        blank=True, default='', help_text='Link to your Instagram profile'
+    )
     youtube_url = models.URLField(blank=True, default='', help_text='Link to your YouTube channel')
     website_url = models.URLField(blank=True, default='', help_text='Link to your personal website')
 
@@ -94,20 +108,28 @@ class Creator(models.Model):
         db_index=True,
         help_text='KYC verification status. Managed by the kyc app in Phase 2.',
     )
-    
+
     # ── KYC Documents (Manual Review) ───────────────────────────
-    kyc_id_type = models.CharField(max_length=50, blank=True, null=True, help_text='Type of ID submitted (e.g. aadhaar, pan)')
-    kyc_id_number = models.CharField(max_length=100, blank=True, null=True, help_text='ID Document Number')
-    kyc_id_document = models.FileField(upload_to='creators/kyc_docs/', validators=[validate_kyc_file], blank=True, null=True, help_text='Uploaded ID Document')
+    kyc_id_type = models.CharField(
+        max_length=50, blank=True, null=True, help_text='Type of ID submitted (e.g. aadhaar, pan)'
+    )
+    kyc_id_number = models.CharField(
+        max_length=100, blank=True, null=True, help_text='ID Document Number'
+    )
+    kyc_id_document = models.FileField(
+        upload_to='creators/kyc_docs/',
+        validators=[validate_kyc_file],
+        blank=True,
+        null=True,
+        help_text='Uploaded ID Document',
+    )
 
     # ── Chat & Direct Messaging Settings ────────────────────────
     is_chat_enabled = models.BooleanField(
-        default=True,
-        help_text='Whether buyers can initiate direct messages with this creator.'
+        default=True, help_text='Whether buyers can initiate direct messages with this creator.'
     )
     chat_price_in_paise = models.PositiveIntegerField(
-        default=0,
-        help_text='Cost per message in paise. 0 = free direct messaging.'
+        default=0, help_text='Cost per message in paise. 0 = free direct messaging.'
     )
 
     signup_pending = models.BooleanField(default=False, editable=False)
@@ -135,7 +157,7 @@ class Creator(models.Model):
     @property
     def is_kyc_verified(self):
         """Quick check used by payment guards."""
-        return self.kyc_status == self.KycStatus.VERIFIED
+        return self.kyc_status == self.KycStatus.VERIFIED and not self.suspended_at
 
     @property
     def chat_price_in_inr(self) -> float:
@@ -145,27 +167,53 @@ class Creator(models.Model):
     def chat_price_display(self) -> str:
         if self.chat_price_in_paise == 0:
             return 'Free'
-        return f"₹{self.chat_price_in_inr:,.2f}"
+        return f'₹{self.chat_price_in_inr:,.2f}'
 
 
 class BankAccount(models.Model):
     """
     Stores the creator's bank account details for payouts.
     """
+
+    class ReviewStatus(models.TextChoices):
+        PENDING = 'pending', 'Pending review'
+        APPROVED = 'approved', 'Approved'
+        REJECTED = 'rejected', 'Changes needed'
+
+    review_status = models.CharField(
+        max_length=20, choices=ReviewStatus.choices, default=ReviewStatus.PENDING
+    )
+    review_reason = models.TextField(blank=True, max_length=1000)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='bank_accounts_reviewed',
+    )
+    revision = models.PositiveIntegerField(default=1, editable=False)
     creator = models.OneToOneField(
         Creator,
         on_delete=models.CASCADE,
         related_name='bank_account',
-        help_text='The creator this bank account belongs to.'
+        help_text='The creator this bank account belongs to.',
     )
     account_holder_name = models.CharField(max_length=255)
+    bank_name = models.CharField(max_length=255, blank=True, default='')
+    branch_name = models.CharField(max_length=255, blank=True, default='')
+    account_type = models.CharField(
+        max_length=20,
+        blank=True,
+        default='',
+        choices=[('savings', 'Savings'), ('current', 'Current')],
+    )
     account_number = models.CharField(max_length=100)
     ifsc_code = models.CharField(max_length=20)
     is_verified = models.BooleanField(
-        default=False,
-        help_text='True if verified via Penny Drop / Fund Account Validation.'
+        default=False, help_text='True if verified via Penny Drop / Fund Account Validation.'
     )
-    
+
     contact_id = models.CharField(max_length=100, blank=True)
     fund_account_id = models.CharField(max_length=100, blank=True)
     validation_id = models.CharField(max_length=100, blank=True)
@@ -176,9 +224,42 @@ class BankAccount(models.Model):
     class Meta:
         verbose_name = 'Bank Account'
         verbose_name_plural = 'Bank Accounts'
+        permissions = [('review_bankaccount', 'Can approve or reject submitted bank details')]
 
     def __str__(self):
-        return f"{self.account_holder_name} - {self.account_number[-4:] if len(self.account_number) > 4 else self.account_number}"
+        return f'{self.account_holder_name} - {self.account_number[-4:] if len(self.account_number) > 4 else self.account_number}'
+
+    @property
+    def is_payout_ready(self):
+        return bool(
+            self.review_status == self.ReviewStatus.APPROVED
+            and self.reviewed_at
+            and self.is_verified
+            and self.fund_account_id
+        )
+
+
+class BankReview(models.Model):
+    bank_account = models.ForeignKey(BankAccount, on_delete=models.PROTECT, related_name='reviews')
+    revision = models.PositiveIntegerField()
+    decision = models.CharField(max_length=20, choices=BankAccount.ReviewStatus.choices)
+    reason = models.TextField(blank=True, max_length=1000)
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+
+
+class CreatorAction(models.Model):
+    creator = models.ForeignKey(Creator, on_delete=models.PROTECT, related_name='operator_actions')
+    operator = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    action = models.CharField(max_length=50)
+    reason = models.TextField(blank=True, max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-pk']
 
 
 class BuyerIdentity(models.Model):
@@ -191,7 +272,35 @@ class MagicLink(models.Model):
     token_digest = models.CharField(max_length=64, unique=True)
     email = models.EmailField()
     purpose = models.CharField(max_length=20, default='buyer')
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True
+    )
     expires_at = models.DateTimeField(db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     used_at = models.DateTimeField(null=True)
+
+
+class GoogleIdentity(models.Model):
+    """Stable Google subject; new links require authoritative Google email or account proof."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='google_identities'
+    )
+    subject = models.CharField(max_length=255, unique=True)
+    linked_at = models.DateTimeField(auto_now_add=True)
+
+
+class Auth0Identity(models.Model):
+    """Tenant and stable subject identify an account independently of email changes."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='auth0_identities'
+    )
+    issuer = models.URLField(max_length=255)
+    subject = models.CharField(max_length=255)
+    linked_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['issuer', 'subject'], name='unique_auth0_identity')
+        ]

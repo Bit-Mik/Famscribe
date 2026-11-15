@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "dashboard_base.html" %}
 
 {% block title %}My Library & Memberships — Famscribe{% endblock %}
 
@@ -9,18 +9,18 @@
     <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-zinc-200 dark:border-zinc-800 mb-8">
         <div>
             <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
-                Supporter Dashboard
+                My library
             </h1>
             <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                Access your unlocked content, digital downloads, and subscriptions.
+                Your memberships, purchased downloads, and payment history in one place.
             </p>
         </div>
 
-        <div class="flex items-center gap-3">
-            <span class="text-xs text-zinc-500 font-mono bg-zinc-100 dark:bg-zinc-800/80 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700">
+        <div class="flex items-center gap-3 min-w-0">
+            <span title="{{ buyer_email }}" class="text-xs text-zinc-500 truncate max-w-[16rem] sm:max-w-[12rem] bg-zinc-100 dark:bg-zinc-800/80 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700">
                 {{ buyer_email }}
             </span>
-            <form method="post" action="{% url 'accounts:buyer_logout' %}">{% csrf_token %}<button class="px-3 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors border border-transparent hover:border-red-200 dark:hover:border-red-900">
+            <form method="post" action="{% url 'accounts:buyer_logout' %}" class="shrink-0">{% csrf_token %}<button class="px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors border border-transparent hover:border-red-200 dark:hover:border-red-900">
                 Sign Out
             </button></form>
         </div>
@@ -36,7 +36,7 @@
             Memberships ({{ memberships|length }})
         </button>
         <button onclick="switchTab('transactions')" class="tab-btn pb-3 text-sm font-semibold transition-colors whitespace-nowrap text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 border-b-2 border-transparent cursor-pointer" data-target="transactions">
-            Receipts & Invoices ({{ transactions|length }})
+            Payment history ({{ transactions|length }})
         </button>
     </div>
 
@@ -107,33 +107,33 @@
             <div class="space-y-4">
                 {% include 'pagination.html' with page_obj=memberships parameter='memberships_page' anchor='memberships' %}
                 {% for txn in memberships %}
-                <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-800 dark:text-zinc-200 font-bold flex items-center justify-center text-sm">
-                            {{ txn.creator.user.username|slice:":1"|upper }}
+                <article data-membership-card class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 sm:p-6 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_auto] md:items-center">
+                    <div class="flex items-start gap-3 min-w-0">
+                        <div class="w-11 h-11 shrink-0 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-semibold flex items-center justify-center text-sm" aria-hidden="true">
+                            {{ txn.creator.user.get_full_name|default:txn.creator.slug|slice:":1"|upper }}
                         </div>
-                        <div>
-                            <h3 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                        <div class="min-w-0 space-y-1.5">
+                            <h3 class="text-base font-semibold text-zinc-900 dark:text-zinc-100 break-words">
                                 {{ txn.tier.title }}
                             </h3>
-                            <p class="text-xs text-zinc-500 mt-0.5">
-                                Subscribed to <span class="font-medium text-zinc-800 dark:text-zinc-200">{{ txn.creator.user.get_full_name|default:txn.creator.user.username }}</span> (@{{ txn.creator.slug }})
-                            </p>
+                            <a class="block text-sm text-zinc-600 dark:text-zinc-400 hover:underline break-words" href="{% url 'accounts:creator_profile' txn.creator.slug %}">{{ txn.creator.user.get_full_name|default:txn.creator.slug }}</a>
+                            <span class="inline-flex rounded-full bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">{{ txn.membership_period.access_status|default:txn.get_status_display }}</span>
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-3 self-end sm:self-auto">
-                        {% if txn.membership_period.access_status == 'Active' or txn.membership_period.access_status == 'Upcoming' %}<form method="post" action="{% url 'accounts:cancel_membership' txn.tier_id %}" onsubmit="return confirm('End all remaining access for this membership? This does not issue a refund.')">{% csrf_token %}<button class="text-xs underline">End access</button></form>{% endif %}
-                        <span class="text-xs font-mono font-bold text-zinc-900 dark:text-zinc-100">
-                            {{ txn.total_display }}/30 days
-                            <span class="block text-xs font-normal">{{ txn.membership_period.access_status|default:txn.get_status_display }} · Expires {{ txn.membership_period.expires_at|date:"M j, Y" }}{% if txn.membership_period.revoked_at %} · Access ended{% endif %}</span>
-                        </span>
-                        <a href="{% url 'accounts:creator_profile' txn.creator.slug %}#memberships"
-                           class="px-4 py-2 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 text-xs font-bold rounded-xl transition-colors">
-                            View or renew →
-                        </a>
+                    <div class="space-y-1.5 border-t border-zinc-100 dark:border-zinc-800 pt-4 md:border-0 md:pt-0">
+                        <p class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{% if txn.total_amount_paid %}{{ txn.total_display }} <span class="font-normal text-zinc-500 dark:text-zinc-400">/ 30 days</span>{% else %}Free membership{% endif %}</p>
+                        {% if txn.membership_period.expires_at %}<p class="text-xs leading-5 text-zinc-500 dark:text-zinc-400">{% if txn.membership_period.revoked_at %}Access ended{% elif txn.wallet_renewal.enabled %}Renews {{ txn.wallet_renewal.next_due_at|date:"M j, Y" }}{% else %}Expires {{ txn.membership_period.expires_at|date:"M j, Y" }}{% endif %}</p>{% endif %}
+                        {% if txn.wallet_renewal %}<a href="{% url 'wallet:home' %}" class="inline-block text-xs text-zinc-500 dark:text-zinc-400 underline underline-offset-4">Auto-renew {% if txn.wallet_renewal.enabled %}on{% else %}off{% endif %} · Manage</a>{% endif %}
                     </div>
-                </div>
+                    <div class="flex flex-wrap items-center gap-4 md:flex-col md:items-end md:gap-3">
+                        <a href="{% url 'accounts:membership_detail' txn.creator.slug txn.tier_id %}"
+                           class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 text-sm font-semibold rounded-xl transition-colors">
+                            View or renew <span aria-hidden="true">→</span>
+                        </a>
+                        {% if txn.membership_period.access_status == 'Active' or txn.membership_period.access_status == 'Upcoming' %}<form method="post" action="{% url 'accounts:cancel_membership' txn.tier_id %}" onsubmit="return confirm('End all remaining access for this membership? This does not issue a refund.')">{% csrf_token %}<button class="text-xs text-zinc-500 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400 underline underline-offset-4">End access</button></form>{% endif %}
+                    </div>
+                </article>
                 {% endfor %}
             </div>
             {% else %}
@@ -158,7 +158,7 @@
             <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden">
                 <div class="p-5 border-b border-zinc-200 dark:border-zinc-800">
                     <h2 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Payment History</h2>
-                    <p class="text-xs text-zinc-500 mt-0.5">Receipts for all purchases and subscriptions on Famscribe.</p>
+                    <p class="text-xs text-zinc-500 mt-0.5">Check the status and details of your purchases on Famscribe.</p>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -182,11 +182,13 @@
                                     @{{ txn.creator.slug }}
                                 </td>
                                 <td class="p-4 text-zinc-600 dark:text-zinc-400">
+                                    <a class="underline" href="{% url 'payments:purchase_status' txn.reference_id %}">
                                     {% if txn.tier %}{{ txn.tier.title }}{% elif txn.product %}{{ txn.product.title }}{% else %}Direct Message{% endif %}
+                                    </a>
                                 </td>
                                 <td class="p-4">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
-                                        {{ txn.status }}
+                                        {% if txn.status == 'successful' and not txn.captured_at %}Awaiting confirmation{% else %}{{ txn.get_status_display }}{% endif %}
                                     </span>
                                 </td>
                                 <td class="p-4 text-right font-mono font-bold text-zinc-900 dark:text-zinc-100">
@@ -231,7 +233,12 @@
                 content.classList.remove('block');
             }
         });
+        history.replaceState(null, '', '#' + target);
     }
-switchTab(['products', 'memberships', 'transactions'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'products');
+function openLinkedTab() {
+    switchTab(['products', 'memberships', 'transactions'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'products');
+}
+openLinkedTab();
+window.addEventListener('hashchange', openLinkedTab);
 </script>
 {% endblock %}

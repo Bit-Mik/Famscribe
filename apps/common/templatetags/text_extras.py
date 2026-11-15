@@ -2,6 +2,7 @@ from django import template
 
 register = template.Library()
 
+
 @register.filter
 def split_lines(value):
     """Splits a text block by newlines into a list, ignoring empty lines."""

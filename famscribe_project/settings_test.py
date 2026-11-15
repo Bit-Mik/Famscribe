@@ -1,5 +1,7 @@
 from .settings import *  # noqa: F403,F401
-ALLOWED_HOSTS = ['testserver','localhost','127.0.0.1']
+
+CACHE_PUBLIC_DISCOVERY = False
+ALLOWED_HOSTS = ['testserver', 'localhost', '127.0.0.1']
 EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
 PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 PAYOUTS_ENABLED = True
@@ -11,6 +13,10 @@ RAZORPAY_X_KEY_ID = 'rzp_test_payout_regression'
 RAZORPAY_X_KEY_SECRET = 'regression-payout-secret'
 RAZORPAY_X_ACCOUNT_NUMBER = 'regression-account'
 TEST_RUNNER = 'apps.common.test_runner.IsolatedTestRunner'
-STORAGES = {'default': {'BACKEND': 'apps.common.storage.PrivateFileSystemStorage'}, 'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}}
+AUTH0_DOMAIN = AUTH0_CLIENT_ID = AUTH0_CLIENT_SECRET = ''
+STORAGES = {
+    'default': {'BACKEND': 'apps.common.storage.PrivateFileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
 if DATABASES['default']['ENGINE'].endswith('sqlite3'):
     DATABASES['default']['TEST'] = {'NAME': '/tmp/famscribe-regression.sqlite3'}

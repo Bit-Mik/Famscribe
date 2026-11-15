@@ -13,7 +13,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 COPY --from=assets /build/apps/common/static ./apps/common/static
 RUN SECRET_KEY=static-build-only python manage.py collectstatic --noinput --settings=famscribe_project.settings_assets \
-    && useradd --create-home appuser && mkdir -p private_media media && chown -R appuser:appuser /app
+    && useradd --uid 10001 --create-home appuser && mkdir -p private_media media && chown -R appuser:appuser /app
 USER appuser
 EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready/', timeout=3)"
 CMD ["gunicorn", "famscribe_project.wsgi:application", "--bind", "0.0.0.0:8080", "--workers", "3", "--timeout", "90"]

@@ -1,6 +1,7 @@
 from django.contrib import admin
-from apps.common.admin import ReadOnlyLedgerAdmin
+
 from apps.analytics.models import Payout
+from apps.common.admin import ReadOnlyLedgerAdmin
 
 
 @admin.register(Payout)

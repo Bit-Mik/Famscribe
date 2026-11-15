@@ -1,0 +1,123 @@
+name: famscribe-staging
+
+x-app: &app
+  build: .
+  image: famscribe:local-staging
+  env_file: .local/staging/staging.env
+  environment:
+    APP_ENV: production
+    LOAD_DOTENV: 'False'
+    DEBUG: 'False'
+    DB_ENGINE: postgresql
+    DB_NAME: famscribe_staging
+    DB_USER: famscribe_staging
+    DB_HOST: postgres
+    DB_PORT: '5432'
+    REDIS_URL: redis://redis:6379/0
+    REDIS_KEY_PREFIX: famscribe-staging
+    ALLOWED_HOSTS: localhost,127.0.0.1
+    PUBLIC_BASE_URL: https://localhost:8443
+    TRUST_PROXY: 'True'
+    USE_CLOUD_STORAGE: 'False'
+    PAYOUTS_ENABLED: 'False'
+    GOOGLE_CLIENT_ID: ''
+    GOOGLE_CLIENT_SECRET: ''
+    AUTH0_DOMAIN: ''
+    AUTH0_CLIENT_ID: ''
+    AUTH0_CLIENT_SECRET: ''
+    RAZORPAY_KEY_ID: ''
+    RAZORPAY_KEY_SECRET: ''
+    RAZORPAY_WEBHOOK_SECRET: ''
+    RAZORPAY_X_KEY_ID: ''
+    RAZORPAY_X_KEY_SECRET: ''
+    RAZORPAY_X_ACCOUNT_NUMBER: ''
+    RAZORPAY_X_WEBHOOK_SECRET: ''
+    EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
+    EMAIL_HOST: mailpit
+    EMAIL_PORT: '1025'
+    EMAIL_USE_TLS: 'False'
+    EMAIL_HOST_USER: ''
+    EMAIL_HOST_PASSWORD: ''
+    DEFAULT_FROM_EMAIL: Famscribe staging <noreply@example.test>
+    PRIVATE_MEDIA_ROOT: /app/private_media
+    LEGACY_MEDIA_ROOT: /app/media
+  volumes:
+    - private_uploads:/app/private_media
+    - legacy_uploads:/app/media
+  networks: [backend]
+  depends_on:
+    postgres:
+      condition: service_healthy
+    mailpit:
+      condition: service_started
+    redis:
+      condition: service_healthy
+
+services:
+  redis:
+    image: redis:8-alpine
+    command: ['redis-server', '--maxmemory', '128mb', '--maxmemory-policy', 'allkeys-lru', '--save', '', '--appendonly', 'no']
+    networks: [backend]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    env_file: .local/staging/staging.env
+    environment:
+      POSTGRES_DB: famscribe_staging
+      POSTGRES_USER: famscribe_staging
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    networks: [backend]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U famscribe_staging -d famscribe_staging']
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.27.10
+    networks: [backend]
+    ports: ['127.0.0.1:8025:8025']
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    profiles: [release]
+    command: ['python', 'manage.py', 'migrate', '--noinput']
+    healthcheck:
+      disable: true
+
+  app:
+    <<: *app
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2.10.2-alpine
+    ports: ['127.0.0.1:8443:443']
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [backend, edge]
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  backend:
+    internal: true
+  edge: {}
+
+volumes:
+  postgres_data: {}
+  private_uploads: {}
+  legacy_uploads: {}
+  caddy_data: {}
+  caddy_config: {}

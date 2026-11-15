@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}Purchase status — Famscribe{% endblock %}
+{% block content %}
+<section class="max-w-2xl mx-auto px-4 py-10">
+    <a class="text-sm underline" href="{% url 'accounts:buyer_settings' %}#transactions">Back to purchase history</a>
+    <div class="mt-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 sm:p-8">
+        <p class="text-xs uppercase tracking-wider text-zinc-500">Purchase status</p>
+        <h1 class="mt-2 text-2xl font-bold">{{ state.label }}</h1>
+        <p class="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">{{ state.description }}</p>
+        {% if recheck_result %}
+        <p role="status" class="mt-4 rounded-lg bg-zinc-100 dark:bg-zinc-800 p-3 text-sm">
+            {% if recheck_result == 'checked' %}The latest payment status has been checked.
+            {% elif recheck_result == 'wait' %}Please wait a few minutes before checking again.
+            {% elif recheck_result == 'review' %}This payment is under review. A status check cannot resolve a dispute.
+            {% elif recheck_result == 'pending' %}Capture is still unconfirmed. No new payment was created.
+            {% else %}Payment status is temporarily unavailable. Keep your purchase reference and check again later.{% endif %}
+        </p>
+        {% endif %}
+        <dl class="mt-6 space-y-4 text-sm">
+            <div><dt class="text-zinc-500">Item</dt><dd class="font-semibold">{{ purchase.item_title|default:'Purchase' }}</dd></div>
+            <div><dt class="text-zinc-500">Creator</dt><dd>@{{ purchase.creator.slug }}</dd></div>
+            <div><dt class="text-zinc-500">Order amount</dt><dd>{{ purchase.total_display }}</dd></div>
+            <div><dt class="text-zinc-500">Created</dt><dd>{{ purchase.created_at|date:'M j, Y, g:i a' }}</dd></div>
+            <div><dt class="text-zinc-500">Purchase reference</dt><dd class="font-mono break-all">{{ purchase.reference_id }}</dd></div>
+            {% if purchase.refunded_amount %}<div><dt class="text-zinc-500">Refunded</dt><dd>{{ purchase.refund_display }}</dd></div>{% endif %}
+        </dl>
+        {% if confirmed %}
+            {% if purchase.product %}
+            <a class="mt-6 inline-flex min-h-10 items-center rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 px-5 py-3 text-sm font-semibold" href="{% url 'products:download_product' purchase.product_id %}">Download your purchase</a>
+            {% elif purchase.tier %}
+            <div class="mt-6 text-sm">
+                <p>Membership access: <strong>{{ purchase.membership_period.access_status|default:'Being prepared' }}</strong></p>
+                {% if purchase.membership_period %}<p class="mt-2">{{ purchase.membership_period.starts_at|date:'M j, Y, g:i a' }} → {{ purchase.membership_period.expires_at|date:'M j, Y, g:i a' }}</p>{% endif %}
+                <p class="mt-2 text-zinc-500">Each membership purchase covers 30 days. Renewals are separate purchases; there are no automatic charges.</p>
+                <a class="mt-4 inline-block underline" href="{{ access_url }}">{% if purchase.return_post_id %}Return to your post{% else %}Open membership content{% endif %}</a>
+                {% if purchase.creator.user.is_active %}<a class="mt-4 inline-block underline" href="{% url 'accounts:creator_profile' purchase.creator.slug %}">Open the creator page</a>{% else %}<p class="mt-4">This creator has closed their public page. Keep this reference when contacting support about remaining membership access.</p>{% endif %}
+            </div>
+            {% elif purchase.creator.user.is_active %}<a class="mt-6 inline-block underline" href="{% url 'chat:buyer_chat' purchase.creator.slug %}">Open your conversation</a>{% endif %}
+        {% endif %}
+        {% if can_recheck %}
+        <form class="mt-6" method="post" action="{% url 'payments:recheck_purchase' purchase.reference_id %}">{% csrf_token %}
+            <button class="inline-flex min-h-10 items-center rounded-lg border border-zinc-300 dark:border-zinc-700 px-5 py-3 text-sm font-semibold">Check payment status</button>
+        </form>
+        <p class="mt-2 text-xs text-zinc-500">This checks your existing purchase. It does not charge you or start another checkout.</p>
+        {% elif not confirmed %}<p class="mt-6 text-sm">Keep this reference when contacting support. Avoid paying again while the original result is uncertain.</p>{% endif %}
+        <a class="mt-6 inline-block underline text-sm" href="{% url 'support' %}?purchase={{ purchase.reference_id }}">Get help with this purchase</a>
+    </div>
+</section>
+{% endblock %}

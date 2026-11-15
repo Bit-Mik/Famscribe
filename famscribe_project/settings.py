@@ -11,11 +11,11 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
-import sys
 import secrets
-from django.core.exceptions import ImproperlyConfigured
+import sys
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -57,12 +57,17 @@ if not SECRET_KEY:
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = not IS_PRODUCTION and os.environ.get('DEBUG', 'True').lower() in ('true', '1', 'yes')
 
-ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+    if h.strip()
+]
 if 'test' in sys.argv:
     ALLOWED_HOSTS.append('testserver')
 
 try:
     from PIL import Image  # noqa: F401
+
     SILENCED_SYSTEM_CHECKS = []
 except ImportError:
     SILENCED_SYSTEM_CHECKS = ['fields.E210']
@@ -78,33 +83,38 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-
     # --- Phase 1: Core MVP Apps ---
-    'apps.common',       # Shared utilities, base models, template tags
-    'apps.accounts',     # User authentication & Creator profiles
-    'apps.products',     # Membership tiers & digital products
-    'apps.payments',     # Transactions, guest checkout, split payments
-
-    # --- Phase 2: Skeleton Apps (registered now, implemented later) ---
-    'apps.content',      # Post content management
-    'apps.chat',         # Paid/Free Direct Messaging (Cost-Per-Chat)
-    'apps.analytics',    # Creator Analytics Dashboard
-    'apps.kyc',          # Creator KYC Verification
-    
+    'apps.common',  # Shared utilities, base models, template tags
+    'apps.accounts',  # User authentication & Creator profiles
+    'apps.products',  # Membership tiers & digital products
+    'apps.payments',  # Transactions, guest checkout, split payments
+    # Content, messaging and reporting. Identity review belongs to accounts.
+    'apps.content',  # Post content management
+    'apps.chat',  # Paid/Free Direct Messaging (Cost-Per-Chat)
+    'apps.analytics',  # Creator Analytics Dashboard
     # --- Third-party Apps ---
-    'storages',          # Django Storages for Cloudflare R2
+    'storages',  # Django Storages for Cloudflare R2
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+try:
+    import whitenoise  # noqa: F401
+
+    MIDDLEWARE.append('whitenoise.middleware.WhiteNoiseMiddleware')
+except ImportError:
+    pass
+MIDDLEWARE.extend(
+    [
+        'django.contrib.sessions.middleware.SessionMiddleware',
+        'django.middleware.common.CommonMiddleware',
+        'django.middleware.csrf.CsrfViewMiddleware',
+        'django.contrib.auth.middleware.AuthenticationMiddleware',
+        'django.contrib.messages.middleware.MessageMiddleware',
+        'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    ]
+)
 
 ROOT_URLCONF = 'famscribe_project.urls'
 
@@ -127,6 +137,14 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'famscribe_project.wsgi.application'
 
+if DEBUG:
+    # Managed local servers have no process reloader; template edits must still appear immediately.
+    TEMPLATES[0]['APP_DIRS'] = False
+    TEMPLATES[0]['OPTIONS']['loaders'] = [
+        'django.template.loaders.filesystem.Loader',
+        'django.template.loaders.app_directories.Loader',
+    ]
+
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
@@ -140,17 +158,30 @@ DATABASES = {
     }
 }
 
-# PostgreSQL config (uncomment when ready):
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': os.environ.get('DB_NAME', 'famscribe_db'),
-#         'USER': os.environ.get('DB_USER', 'famscribe_user'),
-#         'PASSWORD': os.environ.get('DB_PASSWORD', ''),
-#         'HOST': os.environ.get('DB_HOST', 'localhost'),
-#         'PORT': os.environ.get('DB_PORT', '5432'),
-#     }
-# }
+REDIS_URL = os.environ.get('REDIS_URL', '').strip()
+CACHE_PUBLIC_DISCOVERY = bool(REDIS_URL)
+if REDIS_URL:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_URL,
+            'KEY_PREFIX': os.environ.get('REDIS_KEY_PREFIX', 'famscribe'),
+            'TIMEOUT': 60,
+            'OPTIONS': {
+                'socket_connect_timeout': 1,
+                'socket_timeout': 1,
+                'serializer': 'apps.common.discovery_cache.JSONSerializer',
+            },
+        }
+    }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'famscribe-local',
+            'TIMEOUT': 60,
+        }
+    }
 
 
 # Password validation
@@ -189,13 +220,13 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']  # Project-level static files
-STATIC_ROOT = BASE_DIR / 'staticfiles'     # Collected static for production
+STATIC_ROOT = BASE_DIR / 'staticfiles'  # Collected static for production
 
 # Media files (user uploads — creator avatars, etc.)
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(os.environ.get('LEGACY_MEDIA_ROOT', BASE_DIR / 'media'))
 LEGACY_MEDIA_ROOT = MEDIA_ROOT
-PRIVATE_MEDIA_ROOT = BASE_DIR / 'private_media'
+PRIVATE_MEDIA_ROOT = Path(os.environ.get('PRIVATE_MEDIA_ROOT', BASE_DIR / 'private_media'))
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -241,21 +272,21 @@ if USE_CLOUD_STORAGE:
     AWS_QUERYSTRING_EXPIRE = 3600  # URLs expire after 1 hour
 
     STORAGES = {
-        "default": {
-            "BACKEND": "apps.common.storage.PrivateS3Storage",
+        'default': {
+            'BACKEND': 'apps.common.storage.PrivateS3Storage',
         },
-        "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        'staticfiles': {
+            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
         },
     }
 else:
     # Local Development Fallback
     STORAGES = {
-        "default": {
-            "BACKEND": "apps.common.storage.PrivateFileSystemStorage",
+        'default': {
+            'BACKEND': 'apps.common.storage.PrivateFileSystemStorage',
         },
-        "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        'staticfiles': {
+            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
         },
     }
 
@@ -266,7 +297,12 @@ else:
 X_FRAME_OPTIONS = 'DENY'
 
 # Configure secrets through the process environment in production.
-EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend' if IS_PRODUCTION else 'django.core.mail.backends.console.EmailBackend')
+EMAIL_BACKEND = os.environ.get(
+    'EMAIL_BACKEND',
+    'django.core.mail.backends.smtp.EmailBackend'
+    if IS_PRODUCTION
+    else 'django.core.mail.backends.console.EmailBackend',
+)
 EMAIL_HOST = os.environ.get('EMAIL_HOST', 'localhost')
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
@@ -275,6 +311,11 @@ EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() == 'true'
 EMAIL_TIMEOUT = 15
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'no-reply@famscribe.com')
 PUBLIC_BASE_URL = os.environ.get('PUBLIC_BASE_URL', 'http://127.0.0.1:8080').rstrip('/')
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip()
+GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET', '').strip()
+AUTH0_DOMAIN = os.environ.get('AUTH0_DOMAIN', '').strip().lower()
+AUTH0_CLIENT_ID = os.environ.get('AUTH0_CLIENT_ID', '').strip()
+AUTH0_CLIENT_SECRET = os.environ.get('AUTH0_CLIENT_SECRET', '').strip()
 SESSION_COOKIE_SECURE = IS_PRODUCTION
 CSRF_COOKIE_SECURE = IS_PRODUCTION
 SECURE_SSL_REDIRECT = IS_PRODUCTION
@@ -302,9 +343,14 @@ if IS_PRODUCTION:
 if os.environ.get('DB_ENGINE') == 'postgresql':
     DATABASES['default'] = {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ['DB_NAME'], 'USER': os.environ['DB_USER'],
-        'PASSWORD': os.environ['DB_PASSWORD'], 'HOST': os.environ.get('DB_HOST', 'localhost'),
-        'PORT': os.environ.get('DB_PORT', '5432'), 'CONN_MAX_AGE': 60,
+        'NAME': os.environ['DB_NAME'],
+        'USER': os.environ['DB_USER'],
+        'PASSWORD': os.environ['DB_PASSWORD'],
+        'HOST': os.environ.get('DB_HOST', 'localhost'),
+        'PORT': os.environ.get('DB_PORT', '5432'),
+        'CONN_MAX_AGE': 60,
+        'CONN_HEALTH_CHECKS': True,
+        'OPTIONS': {'connect_timeout': 5},
     }
 if IS_PRODUCTION and DATABASES['default']['ENGINE'].endswith('sqlite3'):
     raise ImproperlyConfigured('Use PostgreSQL in production.')
@@ -315,4 +361,17 @@ if os.environ.get('TRUST_PROXY', 'False').lower() == 'true':
 TEST_RUNNER = 'apps.common.test_runner.IsolatedTestRunner'
 
 FAMSCRIBE_DEV_INSTANCE = os.environ.get('FAMSCRIBE_DEV_INSTANCE', '') if not IS_PRODUCTION else ''
+WALLET_ENABLED = os.environ.get('WALLET_ENABLED', 'False').lower() in ('true', '1', 'yes')
 SECURE_REDIRECT_EXEMPT = [r'^health/(live|ready)/$']
+
+if IS_PRODUCTION:
+    LOGGING = {
+        'version': 1,
+        'disable_existing_loggers': False,
+        'formatters': {'json': {'()': 'apps.common.logging.JsonFormatter'}},
+        'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'json'}},
+        'loggers': {
+            'django': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+            'apps': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        },
+    }

@@ -1,0 +1,5 @@
+{% extends 'admin/base_site.html' %}{% block content %}
+<h1>Refund wallet purchases</h1><p>This credits the member wallet and ends purchased access. It does not send money through a provider.</p>{% if error %}<p class="errornote">{{ error }}</p>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="refund_wallet_purchase"><input type="hidden" name="confirm" value="yes">
+{% for item in items %}<p>{{ item.reference_id }} — {{ item.item_title }} — {{ item.total_display }}</p><input type="hidden" name="_selected_action" value="{{ item.pk }}">{% endfor %}
+<label for="refund-reason">Reason</label><textarea id="refund-reason" name="reason" required maxlength="1000"></textarea><p><button type="submit">Confirm wallet refunds</button></p></form>{% endblock %}

@@ -16,11 +16,13 @@ class PrivateFileSystemStorage(FileSystemStorage):
 
     def _legacy_path(self, name):
         from django.utils._os import safe_join
+
         return Path(safe_join(settings.LEGACY_MEDIA_ROOT, name))
 
     def _open(self, name, mode='rb'):
         if not super().exists(name) and self._legacy_path(name).is_file():
             from django.core.files import File
+
             return File(self._legacy_path(name).open(mode))
         return super()._open(name, mode)
 

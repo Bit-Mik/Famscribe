@@ -1,120 +1,116 @@
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}Discover Creators — Famscribe{% endblock %}
+{% block title %}Explore — Famscribe{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'common/css/explore.css' %}">{% endblock %}
 
 {% block content %}
-<div class="mb-10">
-    <h1 class="text-3xl font-extrabold text-zinc-900 dark:text-zinc-100 tracking-tight">Explore</h1>
-    <p class="text-zinc-500 dark:text-zinc-400 mt-2">Discover new creators and their public posts.</p>
-</div>
+<div class="explore">
+    <svg class="explore-symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <symbol id="explore-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+        <symbol id="explore-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+        <symbol id="explore-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m3 17 5-5 4 4 4-6 5 7"/></symbol>
+        <symbol id="explore-play" viewBox="0 0 24 24"><path d="M8 4.5a1 1 0 0 1 1.5-.86l11 7.5a1 1 0 0 1 0 1.72l-11 7.5a1 1 0 0 1-1.5-.86z"/></symbol>
+        <symbol id="explore-note" viewBox="0 0 24 24"><path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V10zM14 3v7h7M7 14h10M7 17h6"/></symbol>
+        <symbol id="explore-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 15a5 5 0 0 1 3 4v2"/></symbol>
+        <symbol id="explore-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+        <symbol id="explore-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    </svg>
 
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
-    
-    <!-- LEFT COLUMN: Public Posts Feed -->
-    <div class="lg:col-span-2 space-y-8">
-        <h2 class="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 border-b border-zinc-200 dark:border-zinc-800 pb-3">Recent Public Posts</h2>
-        
-        <div class="space-y-6">
-            {% for post in public_posts %}
-            <article class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
-                <!-- Post Header -->
-                <div class="p-5 flex items-start gap-4">
-                    <a href="{% url 'accounts:creator_profile' post.creator.slug %}" class="flex-shrink-0">
-                        {% if post.creator.profile_picture %}
-                            <img src="{{ post.creator.profile_picture.url }}" class="w-10 h-10 rounded-full object-cover bg-zinc-200 dark:bg-zinc-800">
-                        {% else %}
-                            <div class="w-10 h-10 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-500">
-                                {{ post.creator.user.username|make_list|first|upper }}
-                            </div>
-                        {% endif %}
-                    </a>
-                    <div>
-                        <a href="{% url 'accounts:creator_profile' post.creator.slug %}" class="font-bold text-[15px] text-zinc-900 dark:text-zinc-100 hover:underline">
-                            {{ post.creator.user.first_name }} {{ post.creator.user.last_name }}
-                        </a>
-                        <p class="text-[12px] text-zinc-500 dark:text-zinc-400 font-medium">@{{ post.creator.user.username }} • {{ post.created_at|timesince }} ago</p>
-                    </div>
-                </div>
+    <header class="explore-header">
+        <div><h1>Explore</h1><p>A little curiosity. A new favorite creator.</p></div>
+        <form class="explore-search" action="{% url 'home' %}" method="get" role="search">
+            <svg class="explore-icon" aria-hidden="true"><use href="#explore-search"/></svg>
+            <input type="search" name="q" value="{{ query }}" placeholder="Search creators, posts, inspiration…" aria-label="Search creators and posts" maxlength="200">
+            <input type="hidden" name="type" value="{{ selected_type }}">
+            <button type="submit" aria-label="Search"><svg class="explore-icon" aria-hidden="true"><use href="#explore-arrow"/></svg></button>
+        </form>
+    </header>
 
-                <!-- Post Content -->
-                <div class="px-5 pb-5">
-                    <h3 class="font-bold text-lg text-zinc-900 dark:text-zinc-100 mb-2">{{ post.title }}</h3>
-                    <p class="text-[14px] text-zinc-700 dark:text-zinc-300 leading-relaxed whitespace-pre-wrap">{{ post.body|truncatewords:40 }}</p>
-                </div>
-
-                <!-- Media -->
-                {% if post.media_file %}
-                <div class="w-full bg-zinc-100 dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-800 flex justify-center">
-                    <img src="{{ post.media_file.url }}" class="w-full h-auto max-h-[800px] object-contain" alt="Post media">
-                </div>
-                {% endif %}
-            </article>
-            {% empty %}
-            <div class="py-12 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl bg-zinc-50 dark:bg-zinc-900/30">
-                <p class="text-zinc-500 dark:text-zinc-400 font-medium text-[15px]">No public posts yet.</p>
-            </div>
+    {% if suggested_creators and selected_type != 'creators' %}
+    <section class="explore-creators" aria-label="Creators to discover">
+        <div class="explore-section-heading"><h2>Meet your next favorite</h2><a href="?type=creators&amp;q={{ query|urlencode }}">View creators <span aria-hidden="true">↗</span></a></div>
+        <div class="explore-creator-strip">
+            {% for creator in suggested_creators %}
+            <a class="explore-creator" href="{% url 'accounts:creator_profile' creator.slug %}">
+                <span class="explore-avatar-ring"><span class="explore-avatar">{% if creator.profile_picture %}<img src="{{ creator.profile_picture.url }}" alt="" loading="lazy">{% else %}{{ creator.user.get_full_name|default:creator.slug|first|upper }}{% endif %}</span></span>
+                <span class="explore-creator-name">{{ creator.user.get_full_name|default:creator.slug }}</span>
+                <span class="explore-creator-handle">@{{ creator.slug }}</span>
+            </a>
             {% endfor %}
         </div>
+    </section>
+    {% endif %}
+
+    <nav class="explore-filters" aria-label="Explore filters">
+        {% for filter in filters %}<a href="{{ filter.url }}" {% if selected_type == filter.key %}aria-current="page"{% endif %}><svg class="explore-icon" aria-hidden="true"><use href="#explore-{{ filter.icon }}"/></svg>{{ filter.label }}</a>{% endfor %}
+    </nav>
+
+    <div class="explore-results-heading">
+        <h2>{% if query %}Results for “{{ query }}”{% elif selected_type == 'creators' %}Find your people{% else %}Fresh from the community{% endif %}</h2>
+        <span>{{ page_obj.paginator.count }} {% if selected_type == 'creators' %}creator{{ page_obj.paginator.count|pluralize }}{% else %}post{{ page_obj.paginator.count|pluralize }}{% endif %}</span>
     </div>
 
-    <!-- RIGHT COLUMN: Creators -->
-    <div class="lg:col-span-1 space-y-6">
-        <h2 class="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 border-b border-zinc-200 dark:border-zinc-800 pb-3">Active Creators</h2>
-        
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+    <section class="explore-results" aria-label="{% if selected_type == 'creators' %}Creators{% else %}Public posts{% endif %}">
+        {% if selected_type == 'creators' %}
+        <div class="explore-creator-grid">
             {% for creator in page_obj %}
-            <a href="{% url 'accounts:creator_profile' creator.slug %}" class="flex items-center gap-4 p-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors shadow-sm group">
-                <!-- Avatar -->
-                <div class="flex-shrink-0">
-                    {% if creator.profile_picture %}
-                        <img src="{{ creator.profile_picture.url }}" class="w-12 h-12 rounded-full object-cover bg-zinc-200 dark:bg-zinc-800">
-                    {% else %}
-                        <div class="w-12 h-12 rounded-full bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-500 group-hover:bg-zinc-300 dark:group-hover:bg-zinc-700 transition-colors">
-                            {{ creator.user.username|make_list|first|upper }}
-                        </div>
-                    {% endif %}
-                </div>
-                
-                <!-- Info -->
-                <div class="flex-1 min-w-0">
-                    <h3 class="text-[15px] font-bold text-zinc-900 dark:text-zinc-100 truncate">
-                        {{ creator.user.first_name }} {{ creator.user.last_name }}
-                    </h3>
-                    <p class="text-[13px] text-zinc-500 dark:text-zinc-400 font-medium truncate">@{{ creator.user.username }}</p>
-                </div>
+            <a class="explore-creator-card" href="{% url 'accounts:creator_profile' creator.slug %}">
+                <div class="explore-creator-cover">{% if creator.banner_image %}<img src="{{ creator.banner_image.url }}" alt="" loading="lazy">{% endif %}</div>
+                <span class="explore-avatar">{% if creator.profile_picture %}<img src="{{ creator.profile_picture.url }}" alt="" loading="lazy">{% else %}{{ creator.user.get_full_name|default:creator.slug|first|upper }}{% endif %}</span>
+                <div class="explore-creator-info"><h3>{{ creator.user.get_full_name|default:creator.slug }}</h3><span>@{{ creator.slug }}</span><p>{{ creator.bio|default:'Take a look at what I’m creating.'|truncatewords:20 }}</p><strong>Explore creator <span aria-hidden="true">↗</span></strong></div>
             </a>
-            {% empty %}
-            <div class="py-8 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl bg-zinc-50 dark:bg-zinc-900/30">
-                <p class="text-zinc-500 dark:text-zinc-400 text-[13px]">No creators found.</p>
-            </div>
             {% endfor %}
         </div>
-
-        <!-- Pagination -->
-        {% if page_obj.has_previous or page_obj.has_next %}
-        <div class="pt-4 flex justify-between items-center border-t border-zinc-200 dark:border-zinc-800">
-            {% if page_obj.has_previous %}
-                <a href="?page={{ page_obj.previous_page_number }}" class="px-3 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md text-[12px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors shadow-sm">
-                    Previous
-                </a>
-            {% else %}
-                <div></div>
-            {% endif %}
-            
-            <span class="text-[12px] font-medium text-zinc-500">
-                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
-            </span>
-            
-            {% if page_obj.has_next %}
-                <a href="?page={{ page_obj.next_page_number }}" class="px-3 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-md text-[12px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors shadow-sm">
-                    Next
-                </a>
-            {% else %}
-                <div></div>
-            {% endif %}
+        {% else %}
+        <div class="explore-grid">
+            {% for post in public_posts %}
+            <a class="explore-tile {% if not post.media_is_image and not post.media_type %}explore-tile-note{% endif %}" href="{% url 'accounts:post_detail' post.creator.slug post.pk %}" data-post-preview="preview-{{ post.pk }}" aria-label="Open {{ post.title }} by {{ post.creator.user.get_full_name|default:post.creator.slug }}">
+                {% if post.media_is_image %}
+                <img class="explore-tile-media" src="{{ post.media_file.url }}" alt="{{ post.title }}" loading="lazy" decoding="async">
+                {% elif post.media_type %}
+                <video class="explore-tile-media" muted playsinline preload="metadata" aria-hidden="true" tabindex="-1" {% if post.creator.banner_image %}poster="{{ post.creator.banner_image.url }}"{% endif %}><source src="{{ post.media_file.url }}" type="{{ post.media_type }}"></video>
+                <span class="explore-video-play" aria-hidden="true"><svg class="explore-icon"><use href="#explore-play"/></svg></span>
+                {% else %}
+                <div class="explore-note-content"><span class="explore-note-label">A note from {{ post.creator.user.first_name|default:post.creator.slug }}</span><h3>{{ post.title }}</h3><p>{{ post.body|truncatewords:30 }}</p><span class="explore-note-read">Read the story <span aria-hidden="true">↗</span></span></div>
+                {% endif %}
+                <span class="explore-tile-kind" aria-hidden="true"><svg class="explore-icon"><use href="{% if post.media_type %}#explore-play{% elif post.media_is_image %}#explore-image{% else %}#explore-note{% endif %}"/></svg></span>
+                <div class="explore-tile-caption"><span>@{{ post.creator.slug }}</span>{% if post.media_is_image or post.media_type %}<h3>{{ post.title }}</h3>{% endif %}</div>
+            </a>
+            {% endfor %}
         </div>
         {% endif %}
-    </div>
+        {% if not page_obj %}
+        <div class="explore-empty"><svg class="explore-icon" aria-hidden="true"><use href="#explore-search"/></svg><h3>{% if query %}Nothing here just yet{% else %}More to discover soon{% endif %}</h3><p>{% if query %}Try a different name or keyword, or explore all posts.{% else %}Creators’ public posts will appear here. Check out another filter to keep exploring.{% endif %}</p><a href="{% url 'home' %}">Explore all posts <span aria-hidden="true">→</span></a></div>
+        {% endif %}
+    </section>
 
+    {% if page_obj.has_other_pages %}
+    <nav class="explore-pagination" aria-label="Results pages">
+        {% if page_obj.has_previous %}<a href="?{{ page_query }}&amp;page={{ page_obj.previous_page_number }}">← Previous</a>{% else %}<span></span>{% endif %}
+        <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a href="?{{ page_query }}&amp;page={{ page_obj.next_page_number }}">Next →</a>{% else %}<span></span>{% endif %}
+    </nav>
+    {% endif %}
+
+    {% for post in public_posts %}
+    <template id="preview-{{ post.pk }}">
+        <div class="explore-preview-layout {% if not post.media_is_image and not post.media_type %}explore-preview-text-only{% endif %}">
+            {% if post.media_is_image %}<div class="explore-preview-media"><img src="{{ post.media_file.url }}" alt="{{ post.title }}"></div>
+            {% elif post.media_type %}<div class="explore-preview-media"><video controls playsinline preload="metadata"><source src="{{ post.media_file.url }}" type="{{ post.media_type }}">Your browser cannot play this video. <a href="{{ post.media_file.url }}">Download video</a></video></div>{% endif %}
+            <div class="explore-preview-details">
+                <a class="explore-preview-creator" href="{% url 'accounts:creator_profile' post.creator.slug %}"><span class="explore-avatar">{% if post.creator.profile_picture %}<img src="{{ post.creator.profile_picture.url }}" alt="">{% else %}{{ post.creator.user.get_full_name|default:post.creator.slug|first|upper }}{% endif %}</span><span><strong>{{ post.creator.user.get_full_name|default:post.creator.slug }}</strong><span>@{{ post.creator.slug }}</span></span></a>
+                <div class="explore-preview-copy"><span class="explore-preview-date">Public post · {{ post.created_at|date:'M j, Y' }}</span><h2 id="explore-preview-title">{{ post.title }}</h2><p>{{ post.body }}</p>{% if post.media_file and not post.media_type and not post.media_is_image %}<a class="explore-attachment" href="{{ post.media_file.url }}">Download attachment ↗</a>{% endif %}</div>
+                <a class="explore-profile-link" href="{% url 'accounts:post_detail' post.creator.slug post.pk %}">Open post <span aria-hidden="true">↗</span></a>
+                <a class="explore-profile-link" href="{% url 'accounts:creator_profile' post.creator.slug %}">Visit creator <span aria-hidden="true">↗</span></a>
+            </div>
+        </div>
+    </template>
+    {% endfor %}
+    <dialog class="explore-dialog" aria-labelledby="explore-preview-title">
+        <div class="explore-dialog-toolbar"><span>From the community</span><div><button type="button" data-preview-previous aria-label="Previous post">←</button><button type="button" data-preview-next aria-label="Next post">→</button><button type="button" data-preview-close aria-label="Close post preview"><svg class="explore-icon" aria-hidden="true"><use href="#explore-close"/></svg></button></div></div>
+        <div data-preview-content></div>
+    </dialog>
 </div>
 {% endblock %}
+{% block extra_scripts %}<script src="{% static 'common/js/explore.js' %}" defer></script>{% endblock %}

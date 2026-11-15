@@ -2,16 +2,16 @@ import mimetypes
 from pathlib import Path
 
 from django.core.files.storage import default_storage
-from django.http import FileResponse, Http404
 from django.db.models import Q
+from django.http import FileResponse, Http404
 from django.views.decorators.http import require_GET
 
-from apps.common.security import buyer_email, owns_creator
 from apps.accounts.models import Creator
-from apps.products.models import MembershipTier, DigitalProduct
+from apps.common.security import buyer_email, owns_creator
 from apps.content.models import Post
 from apps.content.services import can_buyer_view_post
 from apps.payments.models import Transaction
+from apps.products.models import DigitalProduct, MembershipTier
 
 
 def can_download_product(request, product):
@@ -20,8 +20,15 @@ def can_download_product(request, product):
     if product.price_in_paise == 0 and product.is_active and product.creator.user.is_active:
         return True
     email = buyer_email(request)
-    return bool(email and Transaction.objects.filter(product=product, buyer_email=email,
-        status=Transaction.Status.SUCCESSFUL, captured_at__isnull=False).exists())
+    return bool(
+        email
+        and Transaction.objects.filter(
+            product=product,
+            buyer_email=email,
+            status=Transaction.Status.SUCCESSFUL,
+            captured_at__isnull=False,
+        ).exists()
+    )
 
 
 @require_GET
@@ -31,27 +38,49 @@ def media_view(request, name):
     public = False
     allowed = False
     force_download = False
-    if Creator.objects.filter(user__is_active=True).filter(Q(profile_picture=name) | Q(banner_image=name)).exists():
+    if (
+        Creator.objects.filter(user__is_active=True)
+        .filter(Q(profile_picture=name) | Q(banner_image=name))
+        .exists()
+    ):
         public = allowed = True
-    elif MembershipTier.objects.filter(cover_image=name, creator__user__is_active=True, is_active=True).exists():
+    elif MembershipTier.objects.filter(
+        cover_image=name, creator__user__is_active=True, is_active=True
+    ).exists():
         public = allowed = True
-    elif DigitalProduct.objects.filter(cover_image=name, creator__user__is_active=True, is_active=True).exists():
+    elif DigitalProduct.objects.filter(
+        cover_image=name, creator__user__is_active=True, is_active=True
+    ).exists():
         public = allowed = True
     else:
-        product = DigitalProduct.objects.select_related('creator__user').filter(Q(digital_file=name) | Q(preview_image=name)).first()
+        product = (
+            DigitalProduct.objects.select_related('creator__user')
+            .filter(Q(digital_file=name) | Q(preview_image=name))
+            .first()
+        )
         if product:
             allowed = can_download_product(request, product)
             force_download = product.digital_file.name == name
         else:
-            post = Post.objects.select_related('tier', 'creator__user').filter(media_file=name).first()
+            post = (
+                Post.objects.select_related('tier', 'creator__user').filter(media_file=name).first()
+            )
             if post:
-                allowed = owns_creator(request, post.creator_id) or can_buyer_view_post(buyer_email(request), post)
+                allowed = owns_creator(request, post.creator_id) or can_buyer_view_post(
+                    buyer_email(request), post
+                )
                 public = post.tier_id is None and post.creator.user.is_active
-                allowed = allowed and (post.creator.user.is_active or buyer_email(request) is not None)
+                allowed = allowed and (
+                    post.creator.user.is_active or buyer_email(request) is not None
+                )
             else:
                 creator = Creator.objects.filter(kyc_id_document=name).first()
                 if creator:
-                    allowed = owns_creator(request, creator.pk) or (request.user.is_authenticated and request.user.is_staff and request.user.has_perm('accounts.view_creator'))
+                    allowed = owns_creator(request, creator.pk) or (
+                        request.user.is_authenticated
+                        and request.user.is_staff
+                        and request.user.has_perm('accounts.view_creator')
+                    )
                     force_download = True
     if not allowed:
         raise Http404
@@ -62,7 +91,9 @@ def media_view(request, name):
     mime = mimetypes.guess_type(name)[0] or 'application/octet-stream'
     if not (mime.startswith('image/') or mime.startswith('video/')):
         force_download = True
-    response = FileResponse(file, as_attachment=force_download, filename=Path(name).name, content_type=mime)
+    response = FileResponse(
+        file, as_attachment=force_download, filename=Path(name).name, content_type=mime
+    )
     response['Cache-Control'] = 'public, max-age=300' if public else 'private, no-store'
     response['X-Content-Type-Options'] = 'nosniff'
     return response

@@ -1,0 +1,9 @@
+[Unit]
+Description=Famscribe opted-in wallet renewals
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/famscribe
+EnvironmentFile=/srv/famscribe/deploy/wallet.env
+ExecStart=/srv/famscribe/.venv/bin/python manage.py process_wallet_renewals --execute --limit 100
+User=famscribe

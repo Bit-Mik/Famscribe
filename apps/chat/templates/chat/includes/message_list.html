@@ -55,7 +55,7 @@
                             {{ msg.body }}
                         </div>
                         <p class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-1 text-left flex items-center gap-1.5">
-                            <span class="font-medium text-zinc-700 dark:text-zinc-300">{{ active_thread.creator.user.username }}</span>
+                            <span class="font-medium text-zinc-700 dark:text-zinc-300">{{ active_thread.creator.user.get_full_name|default:active_thread.creator.slug }}</span>
                             <span>•</span>
                             <span>{{ msg.created_at|date:"M d, g:i a" }}</span>
                         </p>

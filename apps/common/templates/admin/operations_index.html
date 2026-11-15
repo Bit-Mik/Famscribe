@@ -1,0 +1,7 @@
+{% extends 'admin/index.html' %}
+{% block content %}<div class="module"><h2>Review queues</h2><div style="padding:16px;display:flex;flex-wrap:wrap;gap:24px">
+{% if perms.accounts.view_creator %}<a href="{% url 'admin:accounts_creator_changelist' %}?kyc_status__exact=pending">Identity reviews: {{ operations.identity }}</a><a href="{% url 'admin:accounts_creator_changelist' %}?suspended_at__isnull=False">Suspended creators: {{ operations.suspended }}</a>{% endif %}
+{% if perms.accounts.review_bankaccount or perms.accounts.view_bankaccount %}<a href="{% url 'admin:accounts_bankaccount_changelist' %}?review_status__exact=pending">Bank reviews: {{ operations.banks }}</a>{% endif %}
+{% if perms.common.view_supportticket %}<a href="{% url 'admin:common_supportticket_changelist' %}?status__exact=open">Open support requests: {{ operations.support }}</a>{% endif %}
+{% if perms.payments.view_wallet %}<a href="{% url 'admin:payments_wallet_changelist' %}">Wallet balances and review</a>{% endif %}
+{% if perms.payments.view_transaction %}<a href="{% url 'admin:payments_transaction_changelist' %}">Purchases and refunds</a>{% endif %}</div></div>{{ block.super }}{% endblock %}

@@ -1,5 +1,6 @@
 from django.contrib import admin
-from apps.chat.models import ChatThread, ChatMessage
+
+from apps.chat.models import ChatMessage, ChatThread
 
 
 class ChatMessageInline(admin.TabularInline):

@@ -1,0 +1,8 @@
+node_modules/
+.local/
+test-results/
+playwright-report/
+apps/common/static/common/css/tailwind.css
+apps/common/static/common/css/cropper.min.css
+apps/common/static/common/js/cropper.min.js
+apps/common/static/common/js/htmx.min.js

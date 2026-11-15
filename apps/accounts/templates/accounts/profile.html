@@ -2,8 +2,8 @@
 {% load static %}
 {% load text_extras %}
 
-{% block title %}{{ creator.user.get_full_name|default:creator.user.username }} — Famscribe{% endblock %}
-{% block meta_description %}Support {{ creator.user.get_full_name|default:creator.user.username }} on Famscribe. {{ creator.bio|truncatewords:20 }}{% endblock %}
+{% block title %}{{ creator.user.get_full_name|default:creator.slug }} — Famscribe{% endblock %}
+{% block meta_description %}Support {{ creator.user.get_full_name|default:creator.slug }} on Famscribe. {{ creator.bio|truncatewords:20 }}{% endblock %}
 
 {% block content %}
 
@@ -27,7 +27,7 @@
             <img src="{{ creator.profile_picture.url }}" class="w-32 h-32 md:w-40 md:h-40 rounded-full border-4 border-white dark:border-zinc-950 object-cover shadow-sm relative z-10 bg-white dark:bg-zinc-950">
             {% else %}
             <div class="w-32 h-32 md:w-40 md:h-40 rounded-full border-4 border-white dark:border-zinc-950 bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-4xl font-bold text-zinc-400 shadow-sm relative z-10">
-                {% with name=creator.user.get_full_name|default:creator.user.username %}
+                {% with name=creator.user.get_full_name|default:creator.slug %}
                     {{ name|make_list|first|upper }}
                 {% endwith %}
             </div>
@@ -37,7 +37,7 @@
         <!-- Name & Bio -->
         <div class="text-center">
             <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-                {{ creator.user.get_full_name|default:creator.user.username }}
+                {{ creator.user.get_full_name|default:creator.slug }}
             </h1>
             
             <p class="mt-1 text-sm font-mono text-zinc-400 dark:text-zinc-500">
@@ -118,7 +118,6 @@
         </button>
         {% else %}
         <div class="flex items-center gap-2">
-            <span class="text-[12px] text-emerald-600 dark:text-emerald-400 font-medium">Viewing as {{ visitor_email }}</span>
             <form method="post" action="{% url 'accounts:buyer_logout' %}">{% csrf_token %}<button class="text-[11px] text-zinc-400 hover:text-red-500 transition-colors underline">Log out</button></form>
         </div>
         {% endif %}
@@ -133,7 +132,7 @@
                 <!-- Header -->
                 <div class="p-5 pb-3">
                     <div class="flex justify-between items-start mb-2">
-                        <h3 class="font-bold text-[16px] text-zinc-900 dark:text-zinc-100 tracking-tight">{{ post.title }}</h3>
+                        <h3 class="font-bold text-[16px] text-zinc-900 dark:text-zinc-100 tracking-tight"><a href="{% url 'accounts:post_detail' creator.slug post.pk %}">{{ post.title }}</a></h3>
                         {% if not is_unlocked %}
                             <span class="bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 text-[10px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap">{{ post.tier.title }} Only</span>
                         {% endif %}
@@ -156,16 +155,14 @@
                             </div>
                         {% endif %}
                     {% else %}
-                        <!-- Blurred Locked State -->
-                        <p class="text-[14px] leading-relaxed text-zinc-700 dark:text-zinc-300 line-clamp-2 blur-[2px] opacity-60 pointer-events-none select-none">
-                            Members-only content. Verify your email and join to view this post.
-                        </p>
-                        <div class="absolute inset-0 flex flex-col items-center justify-center backdrop-blur-md bg-white/40 dark:bg-zinc-950/40 z-10">
-                            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full w-10 h-10 flex items-center justify-center mb-2 shadow-sm">
+                        <div data-locked-post class="flex flex-col items-center justify-center gap-3 rounded-lg bg-zinc-50 dark:bg-zinc-900/50 px-4 py-6 text-center">
+                            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-full w-10 h-10 shrink-0 flex items-center justify-center shadow-sm">
                                 <svg class="w-5 h-5 text-zinc-900 dark:text-zinc-100" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
                             </div>
+                            {% if post.public_teaser %}<p class="text-sm whitespace-pre-wrap">{{ post.public_teaser }}</p>{% endif %}
                             <p class="text-[13px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">Locked: Requires {{ post.tier.title }}</p>
-                            <button type="button" onclick="openCheckout({{ post.tier.id }}, '{{ post.tier.title|escapejs }}', '{{ post.tier.price_amount }}', {{ post.tier.price_in_paise }})" class="mt-3 px-5 py-2 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-[12px] font-bold rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm">
+                            <a class="text-sm underline" href="{% url 'accounts:membership_detail' creator.slug post.tier_id %}?post={{ post.pk }}">See what’s included</a>
+                            <button type="button" onclick="openCheckout({{ post.tier.id }}, '{{ post.tier.title|escapejs }}', '{{ post.tier.price_amount }}', {{ post.tier.price_in_paise }})" class="min-h-10 shrink-0 px-5 py-2 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-[12px] font-bold rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm">
                                 Unlock for {% if post.tier.price_in_paise == 0 %}Free{% else %}{{ post.tier.price_display }}{% endif %}
                             </button>
                         </div>
@@ -302,7 +299,7 @@
                 <div class="p-5">
                     <div class="flex items-start justify-between gap-2 mb-2">
                         <h3 class="text-[17px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
-                            {{ tier.title }}
+                            <a href="{% url 'accounts:membership_detail' creator.slug tier.pk %}">{{ tier.title }}</a>
                         </h3>
                         <span class="flex-shrink-0 text-[15px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 rounded">
                             {% if tier.price_in_paise == 0 %}
@@ -433,7 +430,11 @@
                 <input type="hidden" name="tier_id" id="checkout-tier-id" value="">
                 <input type="hidden" name="product_id" id="checkout-product-id" value="">
 
-                <!-- Email — Industrial underline input -->
+                <p id="purchase-recovery" class="hidden mb-4 text-sm" role="status"></p>
+                {% if visitor_email or auth0_signin_enabled %}
+                <input type="hidden" id="checkout-email" name="buyer_email" value="{{ visitor_email|default:'' }}">
+                <p class="mb-6 text-sm text-zinc-600 dark:text-zinc-400">{% if visitor_email %}Your purchase will be saved to your account.{% else %}Sign in to complete your purchase.{% endif %}</p>
+                {% else %}
                 <div class="mb-8">
                     <label for="checkout-email"
                            class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500 mb-3">
@@ -442,7 +443,7 @@
                     <input
                         type="email"
                         id="checkout-email"
-                        name="buyer_email" {% if visitor_email %}readonly{% endif %}
+                        name="buyer_email" value="{{ visitor_email|default:'' }}" {% if visitor_email %}readonly{% endif %}
                         required
                         placeholder="you@example.com"
                         autocomplete="email"
@@ -457,7 +458,22 @@
                         Use your verified email to access your purchases.
                     </p>
                 </div>
+                {% endif %}
 
+                {% if wallet_enabled %}
+                <div id="checkout-renewal-options" class="mb-6 hidden rounded-xl border border-zinc-200 dark:border-zinc-700 p-4">
+                    <label class="flex items-start gap-3 text-sm"><input id="checkout-auto-renew" type="checkbox" checked class="mt-1 shrink-0"><span><strong class="block">Auto-renew this membership every 30 days</strong><span id="checkout-renewal-price" class="block mt-1 text-zinc-600 dark:text-zinc-400"></span></span></label>
+                    <p class="mt-3 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Paid renewals use your Famscribe wallet. Renewal stops if funds are insufficient or the price exceeds the agreed amount. You can turn it off in Wallet.</p>
+                </div>
+                <div id="checkout-payment-choice" class="mb-6">
+                    <label for="checkout-payment-method" class="block text-sm font-semibold mb-2">Pay with</label>
+                    <select id="checkout-payment-method" class="dashboard-field w-full">
+                        <option value="gateway">Card or UPI</option>
+                        <option value="wallet">Famscribe wallet</option>
+                    </select>
+                    <p class="mt-2 text-xs text-zinc-500">Wallet payments use your prepaid balance. <a href="{% url 'wallet:home' %}" class="underline">View wallet</a></p>
+                </div>
+                {% endif %}
                 <!-- Submit — High contrast, full width -->
                 <button
                     type="submit"
@@ -475,8 +491,9 @@
 
             <!-- Trust line -->
             <p class="text-center text-[11px] text-zinc-400 dark:text-zinc-600 mt-5 tracking-wide">
-                SECURE CHECKOUT · NO ACCOUNT REQUIRED
+                SECURE CHECKOUT · SAVED TO YOUR ACCOUNT
             </p>
+            <p class="mt-2 text-center text-xs text-zinc-500 dark:text-zinc-400">You don’t need identity verification or bank details to buy.</p>
 
         </div>
     </div>
@@ -485,6 +502,7 @@
 <!-- ═══════════════════════════════════════════════════════════
      BUYER MAGIC LINK MODAL — Passwordless Sign-In
      ═══════════════════════════════════════════════════════════ -->
+{% if not auth0_signin_enabled %}
 <!-- Backdrop -->
 <div
     id="magic-link-backdrop"
@@ -536,6 +554,7 @@
     </div>
 </div>
 
+{% endif %}
 <nav class="flex gap-4 my-6 text-sm" aria-label="Profile pages">
 {% if posts_page.has_previous %}<a href="?posts_page={{ posts_page.previous_page_number }}">Previous posts</a>{% endif %}
 {% if posts_page.has_next %}<a href="?posts_page={{ posts_page.next_page_number }}">More posts</a>{% endif %}
@@ -606,24 +625,43 @@
     const ctaText      = document.getElementById('checkout-cta-text');
     const emailIn      = document.getElementById('checkout-email');
     const form         = document.getElementById('checkout-form');
+    const profileSignInUrl = "{% url 'accounts:buyer_signin' %}?next=" + encodeURIComponent(location.pathname + location.search);
+    const paymentMethod = document.getElementById('checkout-payment-method');
+    const renewOptions = document.getElementById('checkout-renewal-options');
+    const renewCheckbox = document.getElementById('checkout-auto-renew');
+    let checkoutAmount = 0;
+    function setCheckoutAmount(amount) {
+        checkoutAmount = amount;
+        const choice = document.getElementById('checkout-payment-choice');
+        if (choice) choice.hidden = amount === 0;
+        if (renewOptions) {
+            renewOptions.classList.toggle('hidden', !tierInput.value);
+            renewCheckbox.checked = true;
+            document.getElementById('checkout-renewal-price').textContent = amount === 0 ? 'This membership renews for free. No wallet deduction.' : 'I agree to wallet deductions of up to ₹' + (amount / 100).toFixed(2) + ' each renewal.';
+        }
+    }
 
     function openCheckout(tierId, tierTitle, tierPrice, priceInPaise) {
+        {% if auth0_signin_enabled and not visitor_email %}window.location.assign(profileSignInUrl); return;{% endif %}
         tierInput.value = tierId;
         productInput.value = '';
+        setCheckoutAmount(priceInPaise);
         tierLabel.textContent = priceInPaise === 0 ? tierTitle + ' · Free' : tierTitle + ' · ₹' + tierPrice;
-        ctaText.textContent = priceInPaise === 0 ? 'Complete Signup' : 'Proceed to Pay ₹' + tierPrice;
+        ctaText.textContent = priceInPaise === 0 ? 'Join for free' : 'Proceed to Pay ₹' + tierPrice;
 
         backdrop.classList.remove('opacity-0', 'pointer-events-none');
         backdrop.classList.add('opacity-100', 'pointer-events-auto');
         modal.classList.remove('translate-y-full');
         modal.classList.add('translate-y-0');
         document.body.style.overflow = 'hidden';
-        setTimeout(() => emailIn.focus(), 400);
+        setTimeout(() => (emailIn.type === 'hidden' ? form.querySelector('button[type="submit"]') : emailIn).focus(), 400);
     }
 
     function openProductCheckout(productId, productTitle, productPrice, priceInPaise) {
+        {% if auth0_signin_enabled and not visitor_email %}window.location.assign(profileSignInUrl); return;{% endif %}
         tierInput.value = '';
         productInput.value = productId;
+        setCheckoutAmount(priceInPaise);
         tierLabel.textContent = priceInPaise === 0 ? productTitle + ' · Free' : productTitle + ' · ₹' + productPrice;
         ctaText.textContent = priceInPaise === 0 ? 'Download for Free' : 'Proceed to Pay ₹' + productPrice;
 
@@ -632,7 +670,7 @@
         modal.classList.remove('translate-y-full');
         modal.classList.add('translate-y-0');
         document.body.style.overflow = 'hidden';
-        setTimeout(() => emailIn.focus(), 400);
+        setTimeout(() => (emailIn.type === 'hidden' ? form.querySelector('button[type="submit"]') : emailIn).focus(), 400);
     }
 
     function closeCheckout() {
@@ -666,6 +704,22 @@
             };
             if (tierInput.value) bodyPayload.tier_id = tierInput.value;
             if (productInput.value) bodyPayload.product_id = productInput.value;
+            if (tierInput.value && renewCheckbox?.checked) {
+                bodyPayload.auto_renew = 'yes';
+                bodyPayload.renewal_price = checkoutAmount;
+            }
+            if (renewCheckbox) renewCheckbox.disabled = true;
+            let walletStorageKey = '';
+            if (checkoutAmount > 0 && paymentMethod?.value === 'wallet') {
+                bodyPayload.payment_method = 'wallet';
+                bodyPayload.expected_amount = checkoutAmount;
+                walletStorageKey = 'famscribe-wallet-checkout:' + JSON.stringify([emailIn.value, tierInput.value, productInput.value, checkoutAmount]);
+                let requestKey;
+                try { requestKey = sessionStorage.getItem(walletStorageKey); } catch (_) {}
+                requestKey ||= crypto.randomUUID();
+                try { sessionStorage.setItem(walletStorageKey, requestKey); } catch (_) {}
+                bodyPayload.request_key = requestKey;
+            }
 
             const response = await fetch('/payments/checkout/', {
                 method: 'POST',
@@ -679,11 +733,12 @@
             const data = await response.json();
 
             if (!response.ok) {
-                if (data.signin_required) { closeCheckout(); openMagicLinkModal(); }
+                if (data.signin_required) { closeCheckout(); openMagicLinkModal(); return; }
                 throw new Error(data.error || 'Failed to initialize payment');
             }
 
             if (data.is_free) {
+                if (walletStorageKey) { try { sessionStorage.removeItem(walletStorageKey); } catch (_) {} }
                 closeCheckout();
                 window.location.reload();
                 return;
@@ -695,10 +750,21 @@
 
         } catch (error) {
             if (error.paymentSubmitted) form.dataset.paymentSubmitted = "true";
+            if (error.statusUrl) {
+                const recovery = document.getElementById('purchase-recovery');
+                const link = document.createElement('a');
+                link.href = error.statusUrl;
+                link.className = 'underline font-semibold';
+                link.textContent = 'Check this purchase';
+                recovery.replaceChildren(document.createTextNode('Your payment result is uncertain. '), link);
+                recovery.classList.remove('hidden');
+            }
             alert("Error: " + error.message);
         } finally {
             ctaText.textContent = originalCtaText;
             submitBtn.disabled = form.dataset.paymentSubmitted === "true";
+            if (paymentMethod) paymentMethod.disabled = form.dataset.paymentSubmitted === "true";
+            if (renewCheckbox) renewCheckbox.disabled = form.dataset.paymentSubmitted === "true";
         }
     });
 
@@ -706,6 +772,9 @@
     // Magic Link Modal Controller
     // ═══════════════════════════════════════════════════════════
     function openMagicLinkModal() {
+        {% if auth0_signin_enabled %}
+        window.location.assign(profileSignInUrl);
+        {% else %}
         const modal = document.getElementById('magic-link-modal');
         const backdrop = document.getElementById('magic-link-backdrop');
         backdrop.classList.remove('hidden');
@@ -720,11 +789,13 @@
         });
         document.body.style.overflow = 'hidden';
         setTimeout(() => document.getElementById('magic-email').focus(), 200);
+        {% endif %}
     }
 
     function closeMagicLinkModal() {
         const modal = document.getElementById('magic-link-modal');
         const backdrop = document.getElementById('magic-link-backdrop');
+        if (!modal || !backdrop) return;
         backdrop.classList.remove('opacity-100', 'pointer-events-auto');
         backdrop.classList.add('opacity-0', 'pointer-events-none');
         modal.classList.remove('opacity-100', 'pointer-events-auto');
@@ -738,6 +809,7 @@
         }, 200);
     }
 
+    {% if not auth0_signin_enabled %}
     async function submitMagicLink(e) {
         e.preventDefault();
         const emailInput = document.getElementById('magic-email');
@@ -763,10 +835,6 @@
             const data = await res.json();
             if (res.ok && data.success) {
                 feedback.className = "mb-4 p-3 rounded-lg text-[13px] bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800";
-                let html = `<p class="font-bold">Sign-in link created!</p><p class="mt-1">${data.message}</p>`;
-                if (data.dev_link) {
-                    html += `<a href="${data.dev_link}" class="inline-block mt-2 font-bold text-zinc-900 dark:text-zinc-100 underline">Click here to Sign In (Dev Link) &rarr;</a>`;
-                }
                 feedback.textContent = data.message;
                 feedback.classList.remove('hidden');
                 submitBtn.textContent = 'Sent';
@@ -785,6 +853,7 @@
             submitBtn.textContent = 'Send Magic Link';
         }
     }
+    {% endif %}
 </script>
 <!-- Razorpay Checkout JS -->
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>

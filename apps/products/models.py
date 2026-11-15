@@ -16,8 +16,9 @@ Key Design Decisions:
   "good → better → best" progression.
 """
 
-from django.db import models
 from django.core.exceptions import ValidationError
+from django.db import models
+
 from apps.common.utils import validate_price, validate_product_file
 
 
@@ -88,23 +89,48 @@ class MembershipTier(models.Model):
                 fields=['creator', 'title'],
                 name='unique_tier_per_creator',
             ),
-            models.UniqueConstraint(fields=['creator', 'active_slot'], condition=models.Q(is_active=True), name='unique_active_tier_slot'),
-            models.CheckConstraint(condition=models.Q(is_active=False) | models.Q(active_slot__isnull=False, active_slot__gte=1, active_slot__lte=4), name='active_tier_has_slot'),
-            models.CheckConstraint(condition=models.Q(is_active=False) | models.Q(price_in_paise=0) | models.Q(price_in_paise__gte=4900), name='tier_minimum_price'),
+            models.UniqueConstraint(
+                fields=['creator', 'active_slot'],
+                condition=models.Q(is_active=True),
+                name='unique_active_tier_slot',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_active=False)
+                | models.Q(active_slot__isnull=False, active_slot__gte=1, active_slot__lte=4),
+                name='active_tier_has_slot',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_active=False)
+                | models.Q(price_in_paise=0)
+                | models.Q(price_in_paise__gte=4900),
+                name='tier_minimum_price',
+            ),
         ]
 
     def clean(self):
         super().clean()
         validate_price(self.price_in_paise)
-        if self.creator_id and self.is_active and MembershipTier.objects.filter(creator_id=self.creator_id, is_active=True).exclude(pk=self.pk).count() >= 4:
+        if (
+            self.creator_id
+            and self.is_active
+            and MembershipTier.objects.filter(creator_id=self.creator_id, is_active=True)
+            .exclude(pk=self.pk)
+            .count()
+            >= 4
+        ):
             raise ValidationError('Maximum of 4 active tiers allowed.')
 
     def save(self, *args, **kwargs):
         from apps.common.security import creator_write_lock
+
         with creator_write_lock(self.creator_id):
             self.clean()
             if self.is_active:
-                used = set(MembershipTier.objects.filter(creator_id=self.creator_id, is_active=True).exclude(pk=self.pk).values_list('active_slot', flat=True))
+                used = set(
+                    MembershipTier.objects.filter(creator_id=self.creator_id, is_active=True)
+                    .exclude(pk=self.pk)
+                    .values_list('active_slot', flat=True)
+                )
                 self.active_slot = next((slot for slot in range(1, 5) if slot not in used), None)
                 if self.active_slot is None:
                     raise ValidationError('Maximum of 4 active tiers allowed.')
@@ -130,6 +156,7 @@ class MembershipTier(models.Model):
     @property
     def price_in_inr(self):
         from decimal import Decimal
+
         return Decimal(self.price_in_paise) / 100
 
 
@@ -137,6 +164,7 @@ class DigitalProduct(models.Model):
     """
     A one-off digital download (PDF, video, zip) sold by a Creator.
     """
+
     creator = models.ForeignKey(
         'accounts.Creator',
         on_delete=models.CASCADE,
@@ -145,17 +173,26 @@ class DigitalProduct(models.Model):
     )
     title = models.CharField(max_length=150)
     description = models.TextField(blank=True, default='')
-    cover_image = models.ImageField(upload_to='product_covers/', blank=True, null=True, help_text='Always visible to everyone.')
-    preview_image = models.ImageField(upload_to='product_previews/', blank=True, null=True, help_text='Blurred out until purchased. Shows clearly to buyers.')
-    digital_file = models.FileField(upload_to='digital_products/', validators=[validate_product_file], help_text='The file buyers will download (PDF, Image, Zip, Video, etc).')
-    
+    cover_image = models.ImageField(
+        upload_to='product_covers/', blank=True, null=True, help_text='Always visible to everyone.'
+    )
+    preview_image = models.ImageField(
+        upload_to='product_previews/',
+        blank=True,
+        null=True,
+        help_text='Blurred out until purchased. Shows clearly to buyers.',
+    )
+    digital_file = models.FileField(
+        upload_to='digital_products/',
+        validators=[validate_product_file],
+        help_text='The file buyers will download (PDF, Image, Zip, Video, etc).',
+    )
+
     price_in_paise = models.PositiveIntegerField(
-        validators=[validate_price],
-        default=0,
-        help_text='Price in paise. Use 0 for free products.'
+        validators=[validate_price], default=0, help_text='Price in paise. Use 0 for free products.'
     )
     is_active = models.BooleanField(default=True)
-    
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -163,7 +200,14 @@ class DigitalProduct(models.Model):
         ordering = ['-created_at']
         verbose_name = 'Digital Product'
         verbose_name_plural = 'Digital Products'
-        constraints = [models.CheckConstraint(condition=models.Q(is_active=False) | models.Q(price_in_paise=0) | models.Q(price_in_paise__gte=4900), name='product_minimum_price')]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(is_active=False)
+                | models.Q(price_in_paise=0)
+                | models.Q(price_in_paise__gte=4900),
+                name='product_minimum_price',
+            )
+        ]
 
     def __str__(self):
         return f'{self.title} — ₹{self.price_in_paise / 100:.2f}'
@@ -179,5 +223,5 @@ class DigitalProduct(models.Model):
     @property
     def price_in_inr(self):
         from decimal import Decimal
-        return Decimal(self.price_in_paise) / 100
 
+        return Decimal(self.price_in_paise) / 100

@@ -1,4 +1,5 @@
 from django.contrib import admin
+
 from apps.content.models import Post
 
 
@@ -12,4 +13,3 @@ class PostAdmin(admin.ModelAdmin):
     @admin.display(description='Has Media', boolean=True)
     def has_media(self, obj):
         return bool(obj.media_file)
-

@@ -9,6 +9,14 @@ jobs:
       matrix:
         database: [sqlite, postgresql]
     services:
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
       postgres:
         image: postgres:16
         env:
@@ -28,6 +36,28 @@ jobs:
       DB_USER: famscribe
       DB_PASSWORD: test-database-password
       DB_HOST: localhost
+      REDIS_URL: redis://localhost:6379/1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check . && ruff format --check .
+      - run: npm ci --ignore-scripts && npm run build && npm test && npm run format:check
+      - run: python manage.py check && python manage.py makemigrations --check --dry-run
+      - run: python manage.py check_cache
+      - run: python manage.py test --noinput
+      - run: python -m unittest discover -s scripts/tests
+      - run: python manage.py collectstatic --noinput --settings=famscribe_project.settings_assets
+  browser:
+    runs-on: ubuntu-latest
+    env:
+      E2E_PYTHON: python
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,7 +68,35 @@ jobs:
           node-version: '24'
           cache: npm
       - run: pip install -r requirements.txt
-      - run: npm ci --ignore-scripts && npm run build && npm test
-      - run: python manage.py check && python manage.py makemigrations --check --dry-run
-      - run: python manage.py test --noinput
-      - run: python manage.py collectstatic --noinput --settings=famscribe_project.settings_assets
+      - run: npm ci --ignore-scripts && npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: FAMSCRIBE_E2E_AUTH0=1 npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failure-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+  staging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/prepare_staging.py
+      - run: docker compose --env-file /dev/null -f compose.staging.yml config --quiet
+      - run: docker compose --env-file /dev/null -f compose.staging.yml build
+      - run: docker compose --env-file /dev/null -f compose.staging.yml up -d --wait postgres redis mailpit
+      - run: docker compose --env-file /dev/null -f compose.staging.yml run --rm migrate
+      - run: docker compose --env-file /dev/null -f compose.staging.yml up -d --wait app proxy
+      - run: docker compose --env-file /dev/null -f compose.staging.yml exec -T app python manage.py check --deploy
+      - run: docker compose --env-file /dev/null -f compose.staging.yml exec -T app python manage.py check_cache
+      - run: docker compose --env-file /dev/null -f compose.staging.yml cp proxy:/data/caddy/pki/authorities/local/root.crt .local/staging/root.crt
+      - run: curl --fail --cacert .local/staging/root.crt https://localhost:8443/health/ready/
+      - run: curl --fail --cacert .local/staging/root.crt https://localhost:8443/ > /dev/null
+      - run: docker compose --env-file /dev/null -f compose.staging.yml down
+        if: always()

@@ -1,26 +1,30 @@
 from django import forms
 from django.utils.text import slugify
-from apps.accounts.models import Creator, BankAccount
-from django.contrib.auth.forms import UserCreationForm
-from django.contrib.auth.models import User
-from apps.common.security import normalize_email
-from apps.common.utils import validate_kyc_file, validate_price, money_to_paise
-from apps.accounts.bloom import RESERVED_SLUGS
+
+from apps.accounts.models import BankAccount, Creator
+from apps.accounts.page_addresses import RESERVED_SLUGS
+from apps.common.utils import money_to_paise, validate_kyc_file, validate_price
+
 
 class CreatorSettingsForm(forms.ModelForm):
-    name = forms.CharField(
-        max_length=150, 
-        required=False, 
-        help_text="Your display name."
+    name = forms.CharField(max_length=150, required=False, help_text='Your display name.')
+
+    chat_price_in_inr = forms.DecimalField(
+        min_value=0, max_digits=8, decimal_places=2, required=False, initial=0
     )
-    
-    chat_price_in_inr = forms.DecimalField(min_value=0, max_digits=8, decimal_places=2, required=False, initial=0)
 
     class Meta:
         model = Creator
         fields = [
-            'slug', 'bio', 'profile_picture', 'banner_image',
-            'twitter_url', 'instagram_url', 'youtube_url', 'website_url', 'is_chat_enabled'
+            'slug',
+            'bio',
+            'profile_picture',
+            'banner_image',
+            'twitter_url',
+            'instagram_url',
+            'youtube_url',
+            'website_url',
+            'is_chat_enabled',
         ]
         widgets = {
             'bio': forms.Textarea(attrs={'rows': 4}),
@@ -28,9 +32,15 @@ class CreatorSettingsForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['slug'].label = 'Your page address'
+        self.fields['chat_price_in_inr'].widget.attrs.update(
+            {'class': 'dashboard-field', 'inputmode': 'decimal'}
+        )
         if self.instance and self.instance.user:
             self.fields['chat_price_in_inr'].initial = self.instance.chat_price_in_paise / 100
-            self.fields['name'].initial = self.instance.user.get_full_name() or self.instance.user.username
+            self.fields['name'].initial = (
+                self.instance.user.get_full_name() or self.instance.user.username
+            )
 
     def clean_slug(self):
         """
@@ -39,23 +49,23 @@ class CreatorSettingsForm(forms.ModelForm):
         slug = slugify(self.cleaned_data.get('slug', ''))
 
         if not slug:
-            raise forms.ValidationError('Username cannot be empty.')
+            raise forms.ValidationError('Page address cannot be empty.')
 
         if len(slug) < 3:
-            raise forms.ValidationError('Username must be at least 3 characters.')
+            raise forms.ValidationError('Page address must be at least 3 characters.')
 
         if len(slug) > 50:
-            raise forms.ValidationError('Username must be 50 characters or fewer.')
+            raise forms.ValidationError('Page address must be 50 characters or fewer.')
 
         if slug in RESERVED_SLUGS:
-            raise forms.ValidationError('This username is reserved and cannot be used.')
+            raise forms.ValidationError('This page address is reserved and cannot be used.')
 
         # Check DB uniqueness, excluding the current instance
         qs = Creator.objects.filter(slug=slug)
         if self.instance and self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
-            raise forms.ValidationError('This username is already taken.')
+            raise forms.ValidationError('This page address is already taken.')
 
         return slug
 
@@ -66,37 +76,37 @@ class CreatorSettingsForm(forms.ModelForm):
 
     def save(self, commit=True):
         from apps.accounts.services import save_creator_settings
+
         creator = super().save(commit=False)
         if commit:
             return save_creator_settings(creator, self.cleaned_data)
         return creator
 
 
-class CreatorSignupForm(UserCreationForm):
-    email = forms.EmailField(max_length=254)
-    slug = forms.SlugField(min_length=3, max_length=50)
-
-    class Meta(UserCreationForm.Meta):
-        model = User
-        fields = ['username', 'email', 'slug', 'password1', 'password2']
-
-    def clean_email(self):
-        email = normalize_email(self.cleaned_data['email'])
-        if User.objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError('This email is already registered. Use sign-in or password recovery.')
-        return email
-
-    def clean_slug(self):
-        slug = slugify(self.cleaned_data['slug'])
-        if slug in RESERVED_SLUGS or Creator.objects.filter(slug=slug).exists():
-            raise forms.ValidationError('This profile address is unavailable.')
-        return slug
-
-
 class BankAccountForm(forms.ModelForm):
     class Meta:
         model = BankAccount
-        fields = ['account_holder_name', 'account_number', 'ifsc_code']
+        fields = [
+            'account_holder_name',
+            'bank_name',
+            'account_number',
+            'ifsc_code',
+            'account_type',
+            'branch_name',
+        ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['account_holder_name'].label = 'Account holder name'
+        self.fields['bank_name'].label = 'Bank name'
+        self.fields['branch_name'].label = 'Branch name (optional)'
+        self.fields['account_type'].label = 'Account type'
+        self.fields['account_number'].label = 'Account number'
+        self.fields['ifsc_code'].label = 'IFSC code'
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'dashboard-field'
+        self.fields['account_number'].widget.attrs.update(inputmode='numeric', autocomplete='off')
+        self.fields['ifsc_code'].widget.attrs.update(autocomplete='off')
 
     def clean_account_number(self):
         number = self.cleaned_data['account_number'].strip()
@@ -106,6 +116,7 @@ class BankAccountForm(forms.ModelForm):
 
     def clean_ifsc_code(self):
         import re
+
         code = self.cleaned_data['ifsc_code'].strip().upper()
         if not re.fullmatch(r'[A-Z]{4}0[A-Z0-9]{6}', code):
             raise forms.ValidationError('Enter a valid IFSC code.')

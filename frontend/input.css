@@ -3,8 +3,40 @@
 @tailwind utilities;
 
 @layer components {
-  .auth-form label { @apply block text-sm font-semibold mb-1; }
-  .auth-form input:not([type="hidden"]):not([type="checkbox"]) { @apply w-full px-3 py-2 border border-zinc-300 rounded-lg bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100; }
-  .auth-form .helptext { @apply block text-xs text-zinc-500 mt-1; }
-  .auth-form .errorlist { @apply text-sm text-red-600 dark:text-red-400; }
+    select:not([multiple]):not([data-custom-arrow]) {
+        @apply appearance-none pr-10;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-position: right 0.875rem center;
+        background-repeat: no-repeat;
+        background-size: 1rem;
+    }
+    .dashboard-field {
+        @apply block w-full px-3 py-2.5 border border-zinc-200 rounded-lg bg-zinc-50 text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-500;
+        color-scheme: light;
+    }
+    .dark .dashboard-field {
+        color-scheme: dark;
+    }
+    .auth-form label {
+        @apply block text-sm font-semibold mb-1;
+    }
+    .auth-form input:not([type='hidden']):not([type='checkbox']) {
+        @apply w-full px-3 py-2 border border-zinc-300 rounded-lg bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100;
+    }
+    .auth-form textarea {
+        @apply w-full px-3 py-2 border border-zinc-300 rounded-lg bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100;
+    }
+    .auth-form .helptext {
+        @apply block text-xs text-zinc-500 mt-1;
+    }
+    .auth-form .errorlist {
+        @apply text-sm text-red-600 dark:text-red-400;
+    }
+    .auth-form fieldset label {
+        @apply flex items-start gap-2 font-normal;
+    }
+    .auth-form [data-password-rule] {
+        @apply mt-1 shrink-0;
+        accent-color: #16a34a;
+    }
 }

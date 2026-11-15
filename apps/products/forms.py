@@ -1,6 +1,7 @@
 from django import forms
-from apps.products.models import MembershipTier, DigitalProduct
-from apps.common.utils import money_to_paise, validate_price, validate_image_file
+
+from apps.common.utils import money_to_paise, validate_image_file, validate_price
+from apps.products.models import DigitalProduct, MembershipTier
 
 
 class PriceForm(forms.ModelForm):
@@ -29,13 +30,23 @@ class MembershipTierForm(PriceForm):
     class Meta:
         model = MembershipTier
         fields = ['title', 'description', 'benefits', 'cover_image', 'is_active']
-        widgets = {'description': forms.Textarea(attrs={'rows': 2}), 'benefits': forms.Textarea(attrs={'rows': 3})}
+        widgets = {
+            'description': forms.Textarea(attrs={'rows': 2}),
+            'benefits': forms.Textarea(attrs={'rows': 3}),
+        }
 
 
 class DigitalProductForm(PriceForm):
     class Meta:
         model = DigitalProduct
-        fields = ['title', 'description', 'cover_image', 'preview_image', 'digital_file', 'is_active']
+        fields = [
+            'title',
+            'description',
+            'cover_image',
+            'preview_image',
+            'digital_file',
+            'is_active',
+        ]
         widgets = {'description': forms.Textarea(attrs={'rows': 3})}
 
     def clean_preview_image(self):

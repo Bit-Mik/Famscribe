@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Connect your account — Famscribe{% endblock %}
+{% block content %}
+<section class="max-w-md mx-auto py-10 space-y-6">
+<header><h1 class="text-2xl font-bold">Connect your existing account</h1>
+<p class="text-sm text-zinc-500 mt-2">Confirm your original Famscribe account once to keep your purchases and wallet together. After that, you can use your new sign-in method.</p></header>
+{% include 'accounts/local_signin_forms.html' with confirming_account=True %}
+<a class="inline-block text-sm underline" href="{% url 'accounts:buyer_signin' %}">Back to sign-in</a>
+</section>
+{% endblock %}

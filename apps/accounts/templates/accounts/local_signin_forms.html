@@ -1,0 +1,13 @@
+<details class="border border-zinc-200 dark:border-zinc-800 rounded-xl p-4" {% if password_attempt or confirming_account %}open{% endif %}>
+<summary class="font-semibold cursor-pointer">{% if confirming_account %}Confirm with your existing password{% else %}Use a password{% endif %}</summary>
+<form method="post" action="{{ form_action }}" class="auth-form space-y-4 mt-4">
+{% csrf_token %}<input type="hidden" name="next" value="{{ auth_next }}">{{ password_form.as_p }}
+<button class="w-full rounded-xl px-5 py-3 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold">{% if confirming_account %}Connect my account{% else %}Sign in{% endif %}</button>
+<a class="inline-block text-sm underline" href="{% url 'accounts:password_reset' %}">Forgot password?</a>
+</form></details>
+<details class="border border-zinc-200 dark:border-zinc-800 rounded-xl p-4" {% if email_attempt %}open{% endif %}>
+<summary class="text-sm cursor-pointer">{% if confirming_account %}No password? Confirm by email{% else %}Use an email link{% endif %}</summary>
+<form method="post" action="{{ form_action }}" class="auth-form space-y-4 mt-4">
+{% csrf_token %}{{ email_form.as_p }}
+<button class="w-full rounded-xl px-5 py-3 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold">{% if confirming_account %}Send confirmation link{% else %}Send sign-in link{% endif %}</button>
+</form></details>

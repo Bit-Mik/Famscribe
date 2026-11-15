@@ -2,27 +2,42 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.http import FileResponse, HttpResponseForbidden, JsonResponse, Http404
-from django.shortcuts import render, redirect, get_object_or_404
+from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from apps.common.security import creator_required
-from apps.common.views import can_download_product
-from apps.products.forms import MembershipTierForm, DigitalProductForm
-from apps.products.models import MembershipTier, DigitalProduct
-from apps.products import services
 from apps.common.utils import money_to_paise
+from apps.common.views import can_download_product
+from apps.products import services
+from apps.products.forms import DigitalProductForm, MembershipTierForm
+from apps.products.models import DigitalProduct, MembershipTier
 
 
 def save_form(creator, form, item=None):
     data = form.cleaned_data
     if isinstance(form, MembershipTierForm):
-        return services.save_membership_tier(creator, data['title'], data['description'], data['benefits'],
-            money_to_paise(data['price_in_inr']), image=data.get('cover_image'), tier=item,
-            is_active=data.get('is_active', True))
-    return services.save_digital_product(creator, data['title'], data['description'], money_to_paise(data['price_in_inr']),
-        digital_file=data.get('digital_file'), cover_image=data.get('cover_image'), preview_image=data.get('preview_image'),
-        product=item, is_active=data.get('is_active', True))
+        return services.save_membership_tier(
+            creator,
+            data['title'],
+            data['description'],
+            data['benefits'],
+            money_to_paise(data['price_in_inr']),
+            image=data.get('cover_image'),
+            tier=item,
+            is_active=data.get('is_active', True),
+        )
+    return services.save_digital_product(
+        creator,
+        data['title'],
+        data['description'],
+        money_to_paise(data['price_in_inr']),
+        digital_file=data.get('digital_file'),
+        cover_image=data.get('cover_image'),
+        preview_image=data.get('preview_image'),
+        product=item,
+        is_active=data.get('is_active', True),
+    )
 
 
 def listing_view(request, membership):
@@ -41,10 +56,17 @@ def listing_view(request, membership):
             form.add_error(None, error)
         except IntegrityError:
             form.add_error(None, 'A listing with this title already exists.')
-    items = request.creator.tiers.order_by('-is_active', 'price_in_paise') if membership else request.creator.products.order_by('-created_at')
+    items = (
+        request.creator.tiers.order_by('-is_active', 'price_in_paise')
+        if membership
+        else request.creator.products.order_by('-created_at')
+    )
     page = Paginator(items, 30).get_page(request.GET.get('page'))
-    return render(request, 'products/dashboard_tiers.html' if membership else 'products/dashboard_products.html',
-        {'form': form, 'tiers' if membership else 'products': page, 'page_obj': page})
+    return render(
+        request,
+        'products/dashboard_tiers.html' if membership else 'products/dashboard_products.html',
+        {'form': form, 'tiers' if membership else 'products': page, 'page_obj': page},
+    )
 
 
 @creator_required
@@ -76,15 +98,27 @@ def edit_view(request, item_id, membership):
             form.add_error('title', 'A listing with this title already exists.')
         else:
             if ajax:
-                return JsonResponse({'success': True, 'title': item.title, 'price_in_paise': item.price_in_paise,
-                    'price_amount': item.price_amount, 'description': item.description,
-                    'cover_image_url': item.cover_image.url if item.cover_image else None})
+                return JsonResponse(
+                    {
+                        'success': True,
+                        'title': item.title,
+                        'price_in_paise': item.price_in_paise,
+                        'price_amount': item.price_amount,
+                        'description': item.description,
+                        'cover_image_url': item.cover_image.url if item.cover_image else None,
+                    }
+                )
             messages.success(request, 'Listing updated.')
             return redirect('products:tier_list' if membership else 'products:product_list')
     if request.method == 'POST' and ajax:
         return JsonResponse({'success': False, 'errors': form.errors}, status=400)
-    return render(request, 'products/dashboard_membership_edit.html' if membership else 'products/dashboard_product_edit.html',
-        {'form': form, 'tier' if membership else 'product': item})
+    return render(
+        request,
+        'products/dashboard_membership_edit.html'
+        if membership
+        else 'products/dashboard_product_edit.html',
+        {'form': form, 'tier' if membership else 'product': item},
+    )
 
 
 @creator_required
@@ -120,13 +154,20 @@ def product_delete_view(request, product_id):
 
 def download_product_view(request, product_id):
     from pathlib import Path
-    product = get_object_or_404(DigitalProduct.objects.select_related('creator__user'), pk=product_id)
+
+    product = get_object_or_404(
+        DigitalProduct.objects.select_related('creator__user'), pk=product_id
+    )
     if not can_download_product(request, product):
         return HttpResponseForbidden('Sign in with the verified email used for this purchase.')
     if not product.digital_file:
         raise Http404
     try:
-        response = FileResponse(product.digital_file.open('rb'), as_attachment=True, filename=Path(product.digital_file.name).name)
+        response = FileResponse(
+            product.digital_file.open('rb'),
+            as_attachment=True,
+            filename=Path(product.digital_file.name).name,
+        )
     except (OSError, FileNotFoundError):
         raise Http404
     response['Cache-Control'] = 'private, no-store'

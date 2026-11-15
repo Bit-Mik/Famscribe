@@ -9,9 +9,9 @@ The founder can:
 """
 
 from django.contrib import admin
-from apps.common.admin import ArchiveAdmin
 
-from apps.products.models import MembershipTier, DigitalProduct
+from apps.common.admin import ArchiveAdmin
+from apps.products.models import DigitalProduct, MembershipTier
 
 
 @admin.register(MembershipTier)
@@ -41,20 +41,32 @@ class MembershipTierAdmin(ArchiveAdmin):
     # ── Detail View ─────────────────────────────────────────────
     readonly_fields = ('created_at', 'updated_at')
     fieldsets = (
-        ('Membership Details', {
-            'fields': ('creator', 'title', 'description'),
-        }),
-        ('Pricing', {
-            'fields': ('price_in_paise',),
-            'description': 'Price in paise (smallest currency unit). ₹499 = 49900.',
-        }),
-        ('Status', {
-            'fields': ('is_active',),
-        }),
-        ('Timestamps', {
-            'fields': ('created_at', 'updated_at'),
-            'classes': ('collapse',),
-        }),
+        (
+            'Membership Details',
+            {
+                'fields': ('creator', 'title', 'description'),
+            },
+        ),
+        (
+            'Pricing',
+            {
+                'fields': ('price_in_paise',),
+                'description': 'Price in paise (smallest currency unit). ₹499 = 49900.',
+            },
+        ),
+        (
+            'Status',
+            {
+                'fields': ('is_active',),
+            },
+        ),
+        (
+            'Timestamps',
+            {
+                'fields': ('created_at', 'updated_at'),
+                'classes': ('collapse',),
+            },
+        ),
     )
 
     # ── Custom Columns ──────────────────────────────────────────
@@ -89,4 +101,3 @@ class DigitalProductAdmin(ArchiveAdmin):
     @admin.display(description='Has Preview', boolean=True)
     def has_preview(self, obj):
         return bool(obj.preview_image)
-

@@ -175,6 +175,8 @@
                         <textarea name="{{ form.body.html_name }}" required
                             class="w-full flex-1 min-h-[150px] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none"></textarea>
                     </div>
+                    <div><label for="{{ form.public_teaser.id_for_label }}" class="block text-sm font-semibold mb-2">Public preview (optional)</label>{{ form.public_teaser }}<p class="text-sm text-zinc-500 mt-2">Everyone can read this preview. Keep member-only details in Content above.</p></div>
+
                 </form>
             </div>
         </div>

@@ -98,13 +98,14 @@
                         <input type="text" name="name" value="{{ form.name.value|default:'' }}" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
                     </div>
                     <div>
-                        <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Profile URL</label>
+                        <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Your page address</label>
                         <div class="flex">
-                            <span class="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 text-[13px]">famscribe.com/</span>
-                            <input type="text" id="id_slug" name="slug" value="{{ form.slug.value|default:'' }}" class="flex-1 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-r-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
+                            <span class="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 text-[13px]">/creator/</span>
+                            <input type="text" id="id_slug" name="slug" value="{{ form.slug.value|default:'' }}" class="min-w-0 flex-1 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-r-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
                         </div>
                         <!-- Live availability feedback -->
                         <div id="slug-feedback" class="mt-2 text-[12px] font-medium h-5 flex items-center gap-1.5 transition-all duration-200"></div>
+                        {% include 'accounts/includes/page_address_preview.html' with address_field=form.slug %}
                     </div>
                 </div>
 
@@ -161,9 +162,10 @@
             </div>
         </div>
 
-<section class="space-y-3 border-t pt-5"><h2 class="font-bold">Messaging</h2>
-<label class="flex gap-2">{{ form.is_chat_enabled }} Allow direct messages</label>
-<label class="block">Price per message in rupees (0 for free) {{ form.chat_price_in_inr }}</label></section>
+<section data-settings-messaging class="border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/50 rounded-xl shadow-sm overflow-hidden mb-10">
+<header class="p-6 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/20"><h2 class="text-lg font-bold tracking-tight">Messaging</h2><p class="text-sm text-zinc-500 mt-1">Choose whether supporters can message you and set the price.</p></header>
+<div class="p-6 sm:p-8 space-y-5"><label class="flex items-center gap-3 text-sm font-medium">{{ form.is_chat_enabled }} Allow direct messages</label>
+<div><label for="{{ form.chat_price_in_inr.id_for_label }}" class="block text-sm font-semibold mb-2">Price per message in rupees</label><div class="flex flex-wrap gap-2 mb-3" role="group" aria-label="Message price options">{% for price in message_prices %}<button type="button" data-message-price="{{ price }}" aria-pressed="false" class="min-w-12 px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-sm font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 aria-pressed:bg-zinc-900 aria-pressed:text-white dark:aria-pressed:bg-zinc-100 dark:aria-pressed:text-zinc-900">{% if price %}₹{{ price }}{% else %}Free{% endif %}</button>{% endfor %}</div><div class="max-w-sm">{{ form.chat_price_in_inr }}{{ form.chat_price_in_inr.errors }}</div><p class="text-sm text-zinc-500 mt-2">Choose a price above or enter your own. Members of your page can message for free.</p></div></div></section>
         <div class="flex justify-end mt-6 mb-16">
             <button type="submit" class="px-8 py-3 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-[14px] font-bold rounded-lg hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm active:scale-95">
                 Save All Changes
@@ -173,11 +175,13 @@
 
     </form>
 
-<section class="border rounded-xl p-6 mt-8"><h2 class="font-bold text-lg">Close creator account</h2>
-<p class="text-sm my-3">Closing your account hides your profile and stops sign-in. Financial records and purchased files are retained.</p>
-<form method="post" action="{% url 'accounts:deactivate_creator' %}">{% csrf_token %}
-<label class="block text-sm">Current password <input type="password" name="password" required autocomplete="current-password" class="border rounded p-2"></label>
-<button class="border rounded-lg px-4 py-2 mt-3">Close account</button></form></section>
+<section class="border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/50 rounded-xl shadow-sm overflow-hidden mt-8"><header class="p-6 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/20"><h2 class="font-bold text-lg">Close creator account</h2>
+<p class="text-sm text-zinc-500 mt-1">Closing your account hides your profile and stops sign-in. Financial records and purchased files are retained.</p></header>
+<form class="p-6 sm:p-8 space-y-4" method="post" action="{% url 'accounts:deactivate_creator' %}">{% csrf_token %}
+{% if request.user.has_usable_password %}<div class="max-w-sm"><label for="close-account-password" class="block text-sm font-semibold mb-2">Current password</label><input id="close-account-password" type="password" name="password" required autocomplete="current-password" class="dashboard-field"></div>
+{% else %}<p class="text-sm mb-3">Sign in again with Google or an <a class="underline" href="{% url 'accounts:buyer_signin' %}?next={{ request.path|urlencode }}">email link</a>, then confirm your email here within 10 minutes.</p>
+<div class="max-w-sm"><label for="close-account-email" class="block text-sm font-semibold mb-2">Confirm your email</label><input id="close-account-email" type="email" name="confirm_email" required autocomplete="email" class="dashboard-field"></div>{% endif %}
+<button class="border border-zinc-200 dark:border-zinc-700 rounded-lg px-4 py-2 text-sm font-semibold hover:bg-zinc-50 dark:hover:bg-zinc-900">Close account</button></form></section>
 </div>
 
 <!-- Cropper Modal -->
@@ -205,6 +209,8 @@
 {% endblock %}
 
 {% block extra_scripts %}
+<script src="{% static 'common/js/page_address_preview.js' %}" defer></script>
+<script src="{% static 'common/js/message_price.js' %}" defer></script>
 <script>
     let cropper = null;
     let currentCropType = null; // 'avatar' or 'banner'

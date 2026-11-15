@@ -2,7 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from apps.chat.models import ChatThread, ChatMessage
+from apps.chat.models import ChatMessage, ChatThread
 from apps.common.security import normalize_email
 from apps.payments.models import Transaction
 from apps.payments.services import active_memberships
@@ -10,8 +10,9 @@ from apps.payments.services import active_memberships
 
 def get_or_create_thread(creator, buyer_email, buyer_name=''):
     email = normalize_email(buyer_email)
-    thread, _ = ChatThread.objects.get_or_create(creator=creator, buyer_email=email,
-        defaults={'buyer_name': buyer_name.strip()[:100]})
+    thread, _ = ChatThread.objects.get_or_create(
+        creator=creator, buyer_email=email, defaults={'buyer_name': buyer_name.strip()[:100]}
+    )
     return thread
 
 
@@ -31,14 +32,29 @@ def post_chat_message(thread, sender_type, body, payment_transaction=None, is_pa
     if sender_type == ChatMessage.Sender.BUYER:
         if payment_transaction:
             txn = payment_transaction
-            if txn.status != Transaction.Status.SUCCESSFUL or txn.captured_at is None or txn.creator_id != thread.creator_id or txn.buyer_email != thread.buyer_email or txn.transaction_type != Transaction.TransactionType.MESSAGING or txn.message_body != body:
+            if (
+                txn.status != Transaction.Status.SUCCESSFUL
+                or txn.captured_at is None
+                or txn.creator_id != thread.creator_id
+                or txn.buyer_email != thread.buyer_email
+                or txn.transaction_type != Transaction.TransactionType.MESSAGING
+                or txn.message_body != body
+            ):
                 raise ValidationError('This payment cannot fund this message.')
             if ChatMessage.objects.filter(transaction=txn).exists():
                 raise ValidationError('This payment has already funded a message.')
-        elif not thread.creator.is_chat_enabled or get_message_cost_paise(thread.creator, thread.buyer_email) != 0:
+        elif (
+            not thread.creator.is_chat_enabled
+            or get_message_cost_paise(thread.creator, thread.buyer_email) != 0
+        ):
             raise ValidationError('A captured payment is required for this message.')
-    msg = ChatMessage.objects.create(thread=thread, sender_type=sender_type, body=body,
-        transaction=payment_transaction, is_paid=bool(payment_transaction))
+    msg = ChatMessage.objects.create(
+        thread=thread,
+        sender_type=sender_type,
+        body=body,
+        transaction=payment_transaction,
+        is_paid=bool(payment_transaction),
+    )
     ChatThread.objects.filter(pk=thread.pk).update(updated_at=timezone.now())
     return msg
 

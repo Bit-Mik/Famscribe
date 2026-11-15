@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Chat with {{ creator.user.username }} — Famscribe{% endblock %}
+{% block title %}Chat with {{ creator.user.get_full_name|default:creator.slug }} — Famscribe{% endblock %}
 
 {% block extra_head %}
 <!-- HTMX for live messaging -->
@@ -31,12 +31,12 @@
                 <img src="{{ creator.profile_picture.url }}" class="w-11 h-11 rounded-full object-cover border border-zinc-200 dark:border-zinc-700">
                 {% else %}
                 <div class="w-11 h-11 rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center font-bold text-base">
-                    {{ creator.user.username|slice:":1"|upper }}
+                    {{ creator.user.get_full_name|default:creator.slug|slice:":1"|upper }}
                 </div>
                 {% endif %}
                 <div>
                     <h1 class="text-base font-bold text-zinc-900 dark:text-zinc-50 leading-tight">
-                        {{ creator.user.get_full_name|default:creator.user.username }}
+                        {{ creator.user.get_full_name|default:creator.slug }}
                     </h1>
                     <p class="text-xs text-zinc-400 dark:text-zinc-500 font-mono">
                         @{{ creator.slug }}
@@ -84,11 +84,13 @@
             <!-- Message Composer Form -->
             <div class="p-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/60">
                 <p id="chat-error" role="alert" class="text-sm text-red-600 mb-3"></p>
+                {% if wallet_enabled and cost_paise > 0 %}<div class="mb-3 flex flex-wrap items-center gap-3 text-sm"><label for="chat-payment-method">Pay messages using</label><select id="chat-payment-method" name="payment_method" form="buyer-chat-form" class="dashboard-field max-w-xs"><option value="gateway">Card / UPI</option><option value="wallet">Famscribe wallet</option></select><a class="underline" href="{% url 'wallet:home' %}">Add wallet funds</a></div>{% endif %}
                 <form id="buyer-chat-form" method="post" action="{% url 'chat:buyer_send' creator.slug %}" data-email="{{ visitor_email }}" class="flex items-center gap-3">
                     {% csrf_token %}
+                    <input type="hidden" name="request_key"><input type="hidden" name="expected_amount" value="{{ cost_paise }}">
                     <input type="text"
                            name="body" maxlength="2000"
-                           placeholder="Type a message to {{ creator.user.username }}..."
+                           placeholder="Type a message to {{ creator.user.get_full_name|default:creator.slug }}..."
                            required
                            autocomplete="off"
                            class="flex-1 px-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-100">
@@ -116,7 +118,7 @@
                 </div>
 
                 <h2 class="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-                    Chat with {{ creator.user.get_full_name|default:creator.user.username }}
+                    Chat with {{ creator.user.get_full_name|default:creator.slug }}
                 </h2>
                 <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-2 mb-6">
                     Verify your email with a sign-in link to start direct messaging.
