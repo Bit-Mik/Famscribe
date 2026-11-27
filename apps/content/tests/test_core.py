@@ -84,3 +84,49 @@ class ContentTests(ProjectTestCase):
         archive_listing(self.tier)
         form = PostForm(instance=self.post, creator=self.creator)
         self.assertIn(self.tier, list(form.fields['tier'].queryset))
+
+    def test_rejected_post_creation_keeps_draft_and_open_form(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse('content:post_list'),
+            {
+                'title': 'Draft title',
+                'body': 'Keep this body',
+                'tier': self.tier.pk,
+                'media_file': SimpleUploadedFile('bad.pdf', b'not a PDF'),
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'value="Draft title"')
+        self.assertContains(response, '>Keep this body</textarea>')
+        self.assertContains(response, f'value="{self.tier.pk}" selected')
+        backdrop = next(
+            line
+            for line in response.content.decode().splitlines()
+            if 'id="post-modal-backdrop"' in line
+        )
+        self.assertNotIn('hidden', backdrop)
+        self.assertFalse(Post.objects.filter(title='Draft title').exists())
+
+    def test_rejected_post_edit_keeps_empty_draft_and_submitted_public_gate(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse('content:post_edit', args=[self.post.pk]),
+            {'title': '', 'body': '', 'tier': ''},
+        )
+        self.assertContains(response, 'name="title" value=""')
+        self.assertNotContains(response, self.post.body)
+        self.assertContains(response, 'value="" selected')
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.title, 'Private post')
+        self.assertEqual(self.post.tier_id, self.tier.pk)
+
+    def test_creator_pdf_previews_are_attachment_links(self):
+        self.post.media_file = SimpleUploadedFile('document.pdf', b'%PDF-1.7\ncontent')
+        self.post.save()
+        self.client.force_login(self.user)
+        for name, args in [('content:post_list', []), ('content:post_edit', [self.post.pk])]:
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name, args=args))
+                self.assertContains(response, f'href="{self.post.media_file.url}"')
+                self.assertNotContains(response, f'<img src="{self.post.media_file.url}"')

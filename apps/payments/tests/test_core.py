@@ -5,6 +5,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -21,7 +22,90 @@ from apps.payments.services import (
 )
 
 
+@override_settings(RAZORPAY_KEY_ID='rzp_live_ledger_fixture', RAZORPAY_ROUTE_ENABLED=False)
 class PaymentsTests(ProjectTestCase):
+    # Synthetic live-mode fixtures exercise earnings; the test runner blocks all provider HTTP.
+    def test_standard_capture_does_not_require_route_activation(self):
+        txn = self.txn(gateway_transaction_id='order_standard', tier=self.tier)
+        with patch(
+            'apps.payments.gateway.RazorpayGateway.payment_transfers',
+            side_effect=GatewayUnavailable('Route is not activated.'),
+        ) as transfers:
+            process_successful_payment(txn.gateway_transaction_id, self.payment(txn))
+        transfers.assert_not_called()
+        self.assertTrue(active_memberships(self.email).exists())
+        self.assertEqual(get_payout_balance(self.creator)['available_balance_paise'], 8415)
+
+    @override_settings(RAZORPAY_KEY_ID='rzp_test_fixture')
+    def test_test_payment_unlocks_content_without_payable_earnings(self):
+        with patch(
+            'apps.payments.gateway.RazorpayGateway.create_order',
+            return_value={'id': 'order_test', 'amount': 9900, 'currency': 'INR'},
+        ):
+            txn = create_checkout_transaction(self.creator, self.email, tier=self.tier)[
+                'transaction'
+            ]
+        self.assertTrue(txn.is_test_payment)
+        process_successful_payment(txn.gateway_transaction_id, self.payment(txn))
+        txn.refresh_from_db()
+        self.assertFalse(txn.funds_reconciled)
+        self.assertTrue(active_memberships(self.email).exists())
+        self.assertEqual(get_payout_balance(self.creator)['available_balance_paise'], 0)
+        with self.settings(RAZORPAY_KEY_ID='rzp_live_fixture'):
+            process_successful_payment(txn.gateway_transaction_id, self.payment(txn))
+        txn.refresh_from_db()
+        self.assertTrue(txn.is_test_payment)
+        self.assertFalse(txn.funds_reconciled)
+        self.assertEqual(get_payout_balance(self.creator)['available_balance_paise'], 0)
+
+    @override_settings(IS_DEMO=True)
+    def test_demo_capture_is_never_payable(self):
+        txn = self.txn(gateway_transaction_id='order_demo', tier=self.tier)
+        process_successful_payment(txn.gateway_transaction_id, self.payment(txn))
+        txn.refresh_from_db()
+        self.assertTrue(txn.is_test_payment)
+        self.assertFalse(txn.funds_reconciled)
+        self.assertTrue(active_memberships(self.email).exists())
+
+    def test_disabled_route_preserves_existing_transfer_deduction(self):
+        txn = self.txn(gateway_transaction_id='order_legacy', transferred_amount=8415)
+        process_successful_payment(txn.gateway_transaction_id, self.payment(txn))
+        txn.refresh_from_db()
+        self.assertEqual(txn.transferred_amount, 8415)
+        self.assertEqual(get_payout_balance(self.creator)['available_balance_paise'], 0)
+
+    @override_settings(RAZORPAY_ROUTE_ENABLED=True)
+    def test_route_capture_fails_closed_on_unavailable_transfers(self):
+        txn = self.txn(gateway_transaction_id='order_route', tier=self.tier)
+        with (
+            patch(
+                'apps.payments.gateway.RazorpayGateway.payment_transfers',
+                side_effect=GatewayUnavailable('Incomplete history.'),
+            ),
+            self.assertRaises(GatewayUnavailable),
+        ):
+            process_successful_payment(txn.gateway_transaction_id, self.payment(txn))
+        txn.refresh_from_db()
+        self.assertIsNone(txn.captured_at)
+        self.assertFalse(txn.funds_reconciled)
+        self.assertFalse(active_memberships(self.email).exists())
+
+    @override_settings(RAZORPAY_KEY_ID='rzp_test_fixture')
+    def test_checkout_response_exposes_test_mode_and_never_secrets(self):
+        self.signin()
+        with patch(
+            'apps.payments.gateway.RazorpayGateway.create_order',
+            return_value={'id': 'order_public', 'amount': 9900, 'currency': 'INR'},
+        ):
+            response = self.client.post(
+                reverse('payments:initiate_checkout'), {'product_id': self.product.pk}
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['is_test_payment'])
+        self.assertEqual(response.json()['razorpay_key_id'], 'rzp_test_fixture')
+        self.assertNotContains(response, 'regression-secret')
+        self.assertNotContains(response, 'RAZORPAY_KEY_SECRET')
+
     def webhook(self, event, payload, signature=True, event_id='event_fixture', url=None):
         body = json.dumps({'event': event, 'payload': payload})
         sig = (
@@ -252,6 +336,7 @@ class PaymentsTests(ProjectTestCase):
         self.webhook('payment.dispute.closed', {'dispute': {'entity': entity}}, event_id='won')
         self.assertTrue(active_memberships(self.email).exists())
 
+    @override_settings(RAZORPAY_ROUTE_ENABLED=True)
     def test_legacy_transferred_funds_not_withdrawable(self):
         txn = self.txn(gateway_transaction_id='order_transfer')
         with patch(

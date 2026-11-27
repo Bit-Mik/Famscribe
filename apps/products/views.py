@@ -4,10 +4,11 @@ from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.common.security import creator_required
-from apps.common.utils import money_to_paise
+from apps.common.utils import money_to_paise, product_upload_policy
 from apps.common.views import can_download_product
 from apps.products import services
 from apps.products.forms import DigitalProductForm, MembershipTierForm
@@ -46,16 +47,23 @@ def listing_view(request, membership):
     if data is not None:
         data.setdefault('is_active', 'on')
     form = form_class(data, request.FILES or None, creator=request.creator)
+    ajax = not membership and request.headers.get('X-Requested-With') == 'XMLHttpRequest'
     if request.method == 'POST' and form.is_valid():
         try:
             with transaction.atomic():
                 save_form(request.creator, form)
             messages.success(request, 'Listing created.')
+            if ajax:
+                return JsonResponse(
+                    {'success': True, 'redirect_url': reverse('products:product_list')}
+                )
             return redirect('products:tier_list' if membership else 'products:product_list')
         except ValidationError as error:
             form.add_error(None, error)
         except IntegrityError:
-            form.add_error(None, 'A listing with this title already exists.')
+            form.add_error('title', 'A listing with this title already exists.')
+    if request.method == 'POST' and ajax:
+        return JsonResponse({'success': False, 'errors': form.errors}, status=400)
     items = (
         request.creator.tiers.order_by('-is_active', 'price_in_paise')
         if membership
@@ -65,7 +73,12 @@ def listing_view(request, membership):
     return render(
         request,
         'products/dashboard_tiers.html' if membership else 'products/dashboard_products.html',
-        {'form': form, 'tiers' if membership else 'products': page, 'page_obj': page},
+        {
+            'form': form,
+            'tiers' if membership else 'products': page,
+            'page_obj': page,
+            'upload_policy': product_upload_policy() if not membership else {},
+        },
     )
 
 
@@ -106,6 +119,9 @@ def edit_view(request, item_id, membership):
                         'price_amount': item.price_amount,
                         'description': item.description,
                         'cover_image_url': item.cover_image.url if item.cover_image else None,
+                        'redirect_url': reverse(
+                            'products:tier_list' if membership else 'products:product_list'
+                        ),
                     }
                 )
             messages.success(request, 'Listing updated.')
@@ -117,7 +133,11 @@ def edit_view(request, item_id, membership):
         'products/dashboard_membership_edit.html'
         if membership
         else 'products/dashboard_product_edit.html',
-        {'form': form, 'tier' if membership else 'product': item},
+        {
+            'form': form,
+            'tier' if membership else 'product': item,
+            'upload_policy': product_upload_policy() if not membership else {},
+        },
     )
 
 

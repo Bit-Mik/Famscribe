@@ -92,6 +92,7 @@ def payouts_context(request):
 
 
 def bank_details_context(creator):
+    from apps.accounts.bank_status import get_bank_status
     from apps.accounts.forms import BankAccountForm
 
     bank_account = getattr(creator, 'bank_account', None)
@@ -108,6 +109,7 @@ def bank_details_context(creator):
     )
     return {
         'bank_account': bank_account,
+        'bank_status': get_bank_status(bank_account),
         'bank_form': bank_form,
         'bank_reviews': bank_account.reviews.all()[:5] if bank_account else [],
     }
@@ -159,7 +161,7 @@ def analytics_view(request):
         'all_time_earnings': summary['all_time_inr'],
         'payout_ready': payout_info['available_balance_inr'],
         'this_month': summary['this_month_inr'],
-        'paid_members': audience['active_members'],
+        'active_members': audience['active_members'],
         'mrr': audience['mrr_inr'],
         'memberships_earnings': summary['memberships_inr'],
         'products_earnings': summary['products_inr'],

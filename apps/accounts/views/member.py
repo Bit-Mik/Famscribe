@@ -1,15 +1,16 @@
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.common.security import buyer_email
-from apps.payments.models import MembershipPeriod, Transaction, WalletSubscription
+from apps.payments import wallet
+from apps.payments.models import Transaction, WalletSubscription
 from apps.products.models import MembershipTier
 
 
@@ -55,19 +56,11 @@ def cancel_membership_view(request, tier_id):
     email = buyer_email(request)
     if not email:
         return JsonResponse({'error': 'Sign in first.'}, status=401)
-    from apps.common.security import creator_write_lock
-    from apps.payments.models import WalletSubscription
-
     tier = get_object_or_404(MembershipTier, pk=tier_id)
-    with creator_write_lock(tier.creator_id):
-        MembershipPeriod.objects.filter(
-            tier_id=tier_id, buyer_email=email, revoked_at__isnull=True
-        ).update(revoked_at=timezone.now())
-        WalletSubscription.objects.filter(tier_id=tier_id, wallet__buyer__email=email).update(
-            enabled=False,
-            message='Auto-renew is off because membership access was ended.',
-            consent_at=timezone.now(),
-        )
+    try:
+        wallet.cancel_subscription(email, tier, end_access=True)
+    except ValidationError as error:
+        return JsonResponse({'error': error.messages[0]}, status=400)
     messages.success(
         request, 'Membership access ended. You can purchase a new period whenever you choose.'
     )

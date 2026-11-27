@@ -11,6 +11,32 @@ from apps.common.test_support import ProjectTestCase
 
 
 class AccountViewTests(ProjectTestCase):
+    def test_staff_without_creator_returns_to_admin_but_cannot_write_creator_content(self):
+        operator = User.objects.create_user('site-operator', is_staff=True)
+        self.client.force_login(operator)
+        session_id = self.client.session['_auth_user_id']
+        self.assertRedirects(
+            self.client.get(reverse('analytics:dashboard_root')), reverse('admin:index')
+        )
+        self.assertEqual(self.client.session['_auth_user_id'], session_id)
+        self.assertEqual(self.client.post(reverse('content:post_list')).status_code, 403)
+        operator.is_staff = False
+        operator.save()
+        self.assertEqual(self.client.get(reverse('analytics:dashboard_root')).status_code, 403)
+
+    def test_creator_setup_navigation_requires_signin_and_no_existing_creator_profile(self):
+        for url in (reverse('home'), reverse('accounts:buyer_signin')):
+            self.assertNotContains(self.client.get(url), '>Start creating</a>')
+        self.member_login(self.email)
+        self.assertContains(self.client.get(reverse('home')), '>Start creating</a>')
+        self.client.logout()
+        self.password_login()
+        self.assertNotContains(self.client.get(reverse('home')), '>Start creating</a>')
+        self.creator.signup_pending = True
+        self.creator.save()
+        self.client.force_login(self.user)
+        self.assertNotContains(self.client.get(reverse('home')), '>Start creating</a>')
+
     def switch(self, view, **extra):
         return self.client.post(reverse('accounts:switch_account_view'), {'view': view, **extra})
 
@@ -72,7 +98,7 @@ class AccountViewTests(ProjectTestCase):
         for label in [
             'My library',
             'My memberships',
-            'My downloads',
+            'My digital products',
             'Payment history',
             'Start creating',
         ]:

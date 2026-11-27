@@ -274,6 +274,61 @@ test('paid chat preserves a dismissed draft and delivers once after capture', as
     ).toHaveCount(1);
 });
 
+test('checkout cancellation uses a notification without blocking the saved checkout', async ({
+    page,
+}, info) => {
+    await buyerSignIn(page, `notice-${info.project.name}@example.test`);
+    let dialogs = 0;
+    page.on('dialog', () => dialogs++);
+    await buy(page, 'products', 'Studio handbook', 'dismiss');
+    const notice = page.locator('#notification-region [role=alert]');
+    await expect(notice).toContainText('Payment cancelled. Your draft is saved.');
+    await expect(page.locator('#checkout-form button[type=submit]')).toBeEnabled();
+    expect(dialogs).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+    );
+    const bounds = await notice.boundingBox();
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+    await page.screenshot({
+        path: `.local/visual-checks/checkout-notification-${info.project.name}.png`,
+    });
+    await notice.getByRole('button', { name: 'Dismiss notification' }).click();
+    await expect(notice).toHaveCount(0);
+    await page.evaluate(() => {
+        window.checkoutMode = 'capture';
+    });
+    await page.locator('#checkout-form button[type=submit]').click();
+    await expect(page.locator('#checkout-modal')).toHaveClass(/translate-y-full/);
+});
+
+test('notifications render errors as text and can be dismissed in both themes', async ({
+    page,
+}) => {
+    await page.goto('/');
+    for (const theme of ['light', 'dark']) {
+        await page.evaluate((theme) => {
+            document.documentElement.classList.toggle('dark', theme === 'dark');
+            window.FamscribeNotifications.show('<img src=x onerror=alert(1)> Upload failed.');
+        }, theme);
+        const notice = page.locator('#notification-region [role=alert]');
+        await expect(notice).toHaveText('<img src=x onerror=alert(1)> Upload failed.');
+        await expect(notice.locator('img')).toHaveCount(0);
+        await expect(notice).toHaveCSS(
+            'background-color',
+            theme === 'dark' ? 'rgb(24, 24, 27)' : 'rgb(255, 255, 255)',
+        );
+        await notice.getByRole('button', { name: 'Dismiss notification' }).click();
+        await expect(notice).toHaveCount(0);
+    }
+    await page.evaluate(() => {
+        for (const message of ['First', 'Second', 'Third', 'Fourth'])
+            window.FamscribeNotifications.show(message);
+    });
+    await expect(page.locator('#notification-region .notification')).toHaveCount(3);
+    await expect(page.locator('#notification-region')).not.toContainText('First');
+});
+
 test('buyer recovers a lost checkout callback through the existing purchase', async ({
     page,
 }, info) => {
@@ -420,7 +475,7 @@ test('Google member adds creator details and closes only its creator account', a
         });
     });
     await page.goto('/creator/auth/sign-in/');
-    await page.getByRole('button', { name: 'Continue with Google' }).click();
+    await page.getByRole('button', { name: 'Google' }).click();
     await expect(page).toHaveURL(/\/creator\/dashboard\/buyer-settings\/(?:#.*)?$/);
     await page.goto('/creator/account/start-creating/');
     await page.getByLabel('Your name', { exact: true }).fill('Google Artist');

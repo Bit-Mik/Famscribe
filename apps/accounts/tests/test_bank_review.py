@@ -34,6 +34,59 @@ class BankReviewTests(ProjectTestCase):
     def review(self, bank, decision='approved', reason=''):
         return review_bank_account(bank.pk, self.reviewer, decision, reason, bank.revision)
 
+    def test_operator_approval_stays_in_admin_and_finishes_creator_setup(self):
+        self.creator.bio = 'My creator introduction.'
+        self.creator.save()
+        bank = save_bank_account(self.creator, self.details)
+        creator_client = Client()
+        creator_client.force_login(self.user)
+        self.assertContains(
+            creator_client.get(reverse('analytics:dashboard_root')), 'Set up your creator page'
+        )
+        self.client.force_login(self.reviewer)
+        self.assertFalse(hasattr(self.reviewer, 'creator_profile'))
+        url = reverse('admin:accounts_bankaccount_change', args=[bank.pk])
+        response = self.client.post(
+            url,
+            {
+                'review_revision': bank.revision,
+                'review_status': 'approved',
+                'review_reason': '',
+                '_save': 'Save',
+            },
+        )
+        self.assertRedirects(response, reverse('admin:accounts_bankaccount_changelist'))
+        bank.refresh_from_db()
+        self.assertEqual(bank.review_status, 'approved')
+        self.assertIsNotNone(bank.reviewed_at)
+        self.assertEqual(bank.reviews.get().reviewer, self.reviewer)
+        self.assertFalse(bank.is_payout_ready)
+        self.assertNotContains(
+            creator_client.get(reverse('analytics:dashboard_root')), 'Set up your creator page'
+        )
+        self.assertContains(creator_client.get(reverse('analytics:payouts')), 'Bank check pending')
+
+    def test_bank_reviewer_without_general_edit_permission_stays_in_review_queue(self):
+        bank = save_bank_account(self.creator, self.details)
+        reviewer = User.objects.create_user('bank-review-only', is_staff=True)
+        reviewer.user_permissions.add(Permission.objects.get(codename='review_bankaccount'))
+        self.client.force_login(reviewer)
+        url = reverse('admin:accounts_bankaccount_change', args=[bank.pk])
+        for button, expected in (
+            ('_save', reverse('admin:accounts_bankaccount_changelist')),
+            ('_continue', url),
+        ):
+            response = self.client.post(
+                url,
+                {
+                    'review_revision': bank.revision,
+                    'review_status': 'approved',
+                    'review_reason': '',
+                    button: 'Save',
+                },
+            )
+            self.assertRedirects(response, expected)
+
     def test_submission_is_pending_and_does_not_contact_provider(self):
         self.client.force_login(self.user)
         with patch('apps.accounts.services.verify_bank_account_penny_drop') as provider:
@@ -43,6 +96,7 @@ class BankReviewTests(ProjectTestCase):
             provider.assert_not_called()
         bank = BankAccount.objects.get(creator=self.creator)
         self.assertEqual(bank.review_status, 'pending')
+        self.assertEqual(bank.account_holder_name, 'FIXTURE CREATOR')
         self.assertFalse(bank.is_payout_ready)
         self.assertContains(response, 'Awaiting our review')
         self.assertNotContains(response, self.details['account_number'])
@@ -92,18 +146,19 @@ class BankReviewTests(ProjectTestCase):
             self.client.post(reverse('accounts:add_bank_account'), details).status_code, 302
         )
         bank = BankAccount.objects.get(creator=self.creator)
-        for field in ('bank_name', 'branch_name', 'account_type'):
-            self.assertEqual(getattr(bank, field), details[field])
+        for field in ('bank_name', 'branch_name'):
+            self.assertEqual(getattr(bank, field), details[field].upper())
+        self.assertEqual(bank.account_type, details['account_type'])
         bank = self.review(bank)
         unchanged = save_bank_account(self.creator, self.details)
         self.assertEqual(unchanged.revision, bank.revision)
-        self.assertEqual(unchanged.bank_name, 'HDFC Bank')
+        self.assertEqual(unchanged.bank_name, 'HDFC BANK')
         self.assertEqual(unchanged.review_status, 'approved')
 
         self.client.force_login(self.reviewer)
         response = self.client.get(reverse('admin:accounts_bankaccount_change', args=[bank.pk]))
-        self.assertContains(response, 'HDFC Bank')
-        self.assertContains(response, 'Salt Lake')
+        self.assertContains(response, 'HDFC BANK')
+        self.assertContains(response, 'SALT LAKE')
         self.assertNotContains(response, 'name="bank_name"')
         updated = save_bank_account(self.creator, {**details, 'branch_name': 'New Town'})
         self.assertEqual(updated.revision, bank.revision + 1)
@@ -111,7 +166,7 @@ class BankReviewTests(ProjectTestCase):
         self.assertIsNone(updated.reviewed_at)
         self.assertFalse(updated.is_verified)
         self.assertEqual(updated.fund_account_id, '')
-        self.assertEqual(updated.branch_name, 'New Town')
+        self.assertEqual(updated.branch_name, 'NEW TOWN')
 
     def test_both_manual_approval_and_provider_verification_are_required_for_payouts(self):
         self.txn(amount=100000, confirmed=True)

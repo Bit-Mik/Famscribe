@@ -10,6 +10,27 @@ from apps.products.services import archive_listing, save_digital_product
 
 
 class ProductTests(ProjectTestCase):
+    def test_rejected_membership_creation_preserves_draft_in_open_form(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse('products:tier_list'),
+            {
+                'title': 'My draft membership',
+                'price_in_inr': '9',
+                'description': 'Keep my description',
+                'benefits': 'Keep my benefits',
+            },
+        )
+        self.assertContains(response, 'value="My draft membership"')
+        self.assertContains(response, 'value="9"')
+        self.assertContains(response, '>Keep my description</textarea>')
+        self.assertContains(response, '>Keep my benefits</textarea>')
+        self.assertNotContains(
+            response,
+            'id="membership-modal-backdrop" data-modal-backdrop class="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm z-50 hidden',
+        )
+        self.assertFalse(MembershipTier.objects.filter(title='My draft membership').exists())
+
     def test_decimal_and_free_prices_allowed_consistently(self):
         for price in ['0', '49', '49.99']:
             form = MembershipTierForm(

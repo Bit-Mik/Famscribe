@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="{% block meta_description %}Famscribe — Support your favorite creators{% endblock %}">
     <title>{% block title %}Famscribe{% endblock %}</title>
+    {% include 'common/brand_icons.html' %}
 
     <!-- ── Prevent FOUC: Apply saved theme BEFORE render ─────── -->
     <script>
@@ -18,6 +19,8 @@
     </script>
 
     <link rel="stylesheet" href="{% static 'common/css/tailwind.css' %}">
+    <link rel="stylesheet" href="{% static 'common/css/field_validation.css' %}">
+    <link rel="stylesheet" href="{% static 'common/css/notifications.css' %}">
 
     <!-- Google Fonts: Inter (weights 300-700) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -71,8 +74,8 @@
 
             <!-- Left: Logo & Theme Toggle -->
             <div class="flex items-center gap-4">
-                <a href="/" class="font-bold tracking-tight text-lg text-zinc-900 dark:text-zinc-100">
-                    famscribe
+                <a href="{% url 'home' %}" class="inline-flex shrink-0 hover:opacity-80 transition-opacity">
+                    {% include 'common/brand_wordmark.html' %}
                 </a>
                 
                 <!-- Theme Toggle -->
@@ -115,6 +118,7 @@
 
     <!-- ── Main Content ─────────────────────────────────────── -->
     <main class="max-w-7xl mx-auto px-5 {% block main_layout %}py-10{% endblock %}">
+        {% include 'common/test_checkout_notice.html' %}
         {% if messages %}<div class="space-y-2 mb-5 {% block message_layout %}{% endblock %}" role="status">{% for message in messages %}<p class="p-3 border rounded-lg text-sm">{{ message }}</p>{% endfor %}</div>{% endif %}
         {% block content %}{% endblock %}
     </main>
@@ -123,14 +127,17 @@
     <!-- ── Footer ───────────────────────────────────────────── -->
     <footer class="border-t border-zinc-100 dark:border-zinc-900 {% block footer_layout %}mt-16{% endblock %}">
         <div class="max-w-5xl mx-auto px-5 py-8 text-center">
-            <p class="text-xs text-zinc-400 dark:text-zinc-600">
-                Powered by <span class="font-medium text-zinc-600 dark:text-zinc-400">famscribe</span>
-            </p>
+            <div class="flex items-center justify-center gap-2 text-xs text-zinc-400 dark:text-zinc-600">
+                <span>Powered by</span>
+                <a href="{% url 'home' %}" class="inline-flex opacity-70 hover:opacity-100 transition-opacity">{% include 'common/brand_wordmark.html' with brand_size='small' %}</a>
+            </div>
             <p class="mt-4 text-sm text-zinc-500"><a class="underline" href="{% url 'pricing' %}">Pricing and fees</a> · <a class="underline" href="{% url 'help' %}">Help</a> · <a class="underline" href="{% url 'support' %}">Support</a></p>
         </div>
     </footer>
     {% endif %}
 
+    {% include 'common/form_validation.html' %}
+    {% include 'common/notifications.html' %}
     {% block extra_scripts %}{% endblock %}
 
     <script src="{% static 'common/js/dashboard.js' %}"></script>

@@ -154,8 +154,21 @@ class WalletTests(ProjectTestCase):
             wallet.purchase(self.email, self.creator, uuid4(), tier=self.tier)
 
 
-@override_settings(WALLET_ENABLED=True, IS_DEMO=False)
+@override_settings(WALLET_ENABLED=True, IS_DEMO=False, RAZORPAY_KEY_ID='rzp_live_wallet_fixture')
 class ProviderWalletTests(ProjectTestCase):
+    def test_test_gateway_cannot_credit_a_real_wallet(self):
+        topup, payment = self.funded()
+        with override_settings(RAZORPAY_KEY_ID='rzp_test_fixture'):
+            with self.assertRaisesMessage(
+                ValidationError, 'Test payments cannot fund a real wallet'
+            ):
+                wallet.start_topup(self.email, 50000, uuid4())
+            with self.assertRaisesMessage(
+                ValidationError, 'Test payments cannot credit a real wallet'
+            ):
+                wallet.reconcile_topup(topup, payment)
+        self.assertEqual(wallet.wallet_for(self.email).balance_paise, 0)
+
     def funded(self):
         self.signin()
         with patch(

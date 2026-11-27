@@ -1,12 +1,13 @@
 from datetime import datetime, timedelta
 from datetime import timezone as datetime_timezone
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from apps.common.security import creator_write_lock, normalize_email
 from apps.common.utils import validate_price
-from apps.payments.gateway import GatewayUnavailable, RazorpayGateway
+from apps.payments.gateway import GatewayUnavailable, RazorpayGateway, is_test_mode
 from apps.payments.models import MembershipPeriod, Transaction
 
 PLATFORM_FEE_PERCENT = 15
@@ -107,6 +108,7 @@ def create_checkout_transaction(
         creator_earnings=fees['creator_earnings'],
         message_body=(message_body or '').strip(),
         wallet_renewal_consent_at=renewal_consent_at if tier else None,
+        is_test_payment=bool(price and is_test_mode()),
     )
     if price == 0:
         with creator_write_lock(creator.pk):
@@ -206,8 +208,12 @@ def process_successful_payment(gateway_transaction_id, payment=None):
             raise ValidationError('A different payment already settled this order.')
         txn.gateway_payment_id = payment['id']
         txn.captured_at = txn.captured_at or captured_at
-        txn.funds_reconciled = True
-        txn.transferred_amount = reconcile_transfers(payment['id'], initial.total_amount_paid)
+        # Persist the mode so a later configuration change cannot make test funds payable.
+        txn.is_test_payment = txn.is_test_payment or is_test_mode()
+        txn.funds_reconciled = not txn.is_test_payment
+        if settings.RAZORPAY_ROUTE_ENABLED:
+            txn.transferred_amount = reconcile_transfers(payment['id'], txn.total_amount_paid)
+        # With Route disabled, keep any recorded legacy transfer deduction intact.
         if txn.status not in {Transaction.Status.REFUNDED, Transaction.Status.DISPUTED}:
             txn.status = Transaction.Status.SUCCESSFUL
         txn.failure_reason = ''
@@ -217,6 +223,7 @@ def process_successful_payment(gateway_transaction_id, payment=None):
                 'gateway_payment_id',
                 'captured_at',
                 'funds_reconciled',
+                'is_test_payment',
                 'transferred_amount',
                 'failure_reason',
                 'updated_at',

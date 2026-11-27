@@ -2,12 +2,10 @@
 
 from django.urls import reverse
 
+from apps.accounts.bank_status import get_bank_status
+
 
 def setup_checklist(creator):
-    published = (
-        creator.products.filter(is_active=True).exists()
-        or creator.tiers.filter(is_active=True).exists()
-    )
     identity_sent = bool(creator.kyc_id_document and creator.kyc_id_type and creator.kyc_id_number)
     identity_status = (
         'Approved'
@@ -19,19 +17,10 @@ def setup_checklist(creator):
         else 'Identity details needed'
     )
     bank = getattr(creator, 'bank_account', None)
-    bank_done = bool(bank and bank.is_payout_ready)
-    bank_status = (
-        'Verified'
-        if bank_done
-        else 'Changes needed'
-        if bank and bank.review_status == 'rejected'
-        else 'Awaiting our review'
-        if bank and bank.review_status == 'pending'
-        else 'Details need attention'
-        if bank and bank.verification_error
-        else 'Bank check pending'
-        if bank
-        else 'Bank details needed'
+    bank_status = get_bank_status(bank)
+    # Completing the review finishes setup; provider checks still gate payouts.
+    bank_review_complete = bool(
+        bank and bank.review_status == bank.ReviewStatus.APPROVED and bank.reviewed_at
     )
     steps = [
         {
@@ -53,15 +42,6 @@ def setup_checklist(creator):
             'action': 'Edit profile',
         },
         {
-            'title': 'Publish your first listing',
-            'done': published,
-            'status': 'Listing published'
-            if published
-            else 'Start with a free download or membership',
-            'url': reverse('products:product_list'),
-            'action': 'Create a listing',
-        },
-        {
             'title': 'Complete identity review',
             'done': creator.is_kyc_verified,
             'status': identity_status,
@@ -69,12 +49,14 @@ def setup_checklist(creator):
             'action': 'Review identity details',
         },
         {
-            'title': 'Verify your payout bank',
-            'done': bank_done,
-            'status': bank_status,
+            'title': 'Complete bank review',
+            'done': bank_review_complete,
+            'status': 'Bank details approved' if bank_review_complete else bank_status['label'],
             'url': reverse('analytics:payouts'),
             'action': 'Review bank details',
             'open_bank': True,
+            'needs_details': bank_status['needs_details'],
+            'note': bank_status['description'] if not bank_status['needs_details'] else '',
         },
     ]
     return {

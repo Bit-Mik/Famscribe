@@ -1,18 +1,61 @@
+# Local credentials and environment files; keep the documented template.
 .env
+.env.*
+*.env
+!.env.example
 .dev-secret
+.aws/
+
+# Dependency environments and Python build output.
 .venv/
 venv/
 node_modules/
-*.sqlite3
-*.sqlite3-*
 __pycache__/
 *.py[cod]
+build/
+dist/
+*.egg-info/
+
+# Disposable caches and test reports.
+.cache/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage/
+playwright-report/
+test-results/
+
+# Local databases, uploads, backups and managed demo/server state.
+*.sqlite3
+*.sqlite3-*
 media/
 private_media/
 staticfiles/
-.pytest_cache/
 backups/
-
 .local/
-playwright-report/
-test-results/
+*.log
+
+# Recreated by npm run build.
+/apps/common/static/common/css/tailwind.css
+/apps/common/static/common/css/cropper.min.css
+/apps/common/static/common/js/cropper.min.js
+/apps/common/static/common/js/htmx.min.js
+
+# Generated code graphs and design drafts.
+/graphify-out/
+/output/
+
+# Editor and operating-system temporary files.
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+.neon

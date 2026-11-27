@@ -22,6 +22,7 @@ def creator_profile_view(request, slug):
         Creator.objects.select_related('user'),
         slug=slug,
         user__is_active=True,
+        closed_at__isnull=True,
         suspended_at__isnull=True,
     )
     email = buyer_email(request)
@@ -98,13 +99,18 @@ def explore_view(request):
         selected = 'all'
     public_posts = (
         Post.objects.filter(
-            tier__isnull=True, creator__user__is_active=True, creator__suspended_at__isnull=True
+            tier__isnull=True,
+            creator__user__is_active=True,
+            creator__closed_at__isnull=True,
+            creator__suspended_at__isnull=True,
         )
         .select_related('creator__user')
         .order_by('-created_at', '-pk')
     )
     creators = (
-        Creator.objects.filter(user__is_active=True, suspended_at__isnull=True)
+        Creator.objects.filter(
+            user__is_active=True, closed_at__isnull=True, suspended_at__isnull=True
+        )
         .filter(Q(tiers__is_active=True) | Q(posts__isnull=False) | Q(products__is_active=True))
         .distinct()
         .select_related('user')

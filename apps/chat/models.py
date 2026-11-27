@@ -27,18 +27,6 @@ class ChatThread(models.Model):
     def __str__(self):
         return f'Chat: {self.buyer_email} & {self.creator.user.username}'
 
-    @property
-    def unread_count_for_creator(self) -> int:
-        return (
-            self.unread_creator
-            if hasattr(self, 'unread_creator')
-            else self.messages.filter(sender_type=ChatMessage.Sender.BUYER, is_read=False).count()
-        )
-
-    @property
-    def unread_count_for_buyer(self) -> int:
-        return self.messages.filter(sender_type=ChatMessage.Sender.CREATOR, is_read=False).count()
-
 
 class ChatMessage(models.Model):
     """Individual message within a ChatThread."""

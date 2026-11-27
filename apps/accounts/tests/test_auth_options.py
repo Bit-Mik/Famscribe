@@ -284,9 +284,9 @@ class AuthenticationOptionsTests(ProjectTestCase):
 
     @override_settings(GOOGLE_CLIENT_ID='', GOOGLE_CLIENT_SECRET='')
     def test_unconfigured_google_is_hidden_and_cannot_start(self):
-        self.assertNotContains(
-            self.client.get(reverse('accounts:buyer_signin')), 'Continue with Google'
-        )
+        page = self.client.get(reverse('accounts:buyer_signin'))
+        self.assertNotContains(page, '<span>Google</span>')
+        self.assertNotContains(page, reverse('accounts:google_start'))
         with patch('apps.accounts.authentication.google.authorization_url') as start:
             self.client.post(reverse('accounts:google_start'))
             start.assert_not_called()

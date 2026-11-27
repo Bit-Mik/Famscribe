@@ -1,0 +1,18 @@
+{% extends 'admin/base.html' %}
+{% load static %}
+{% block title %}{{ title }} | {{ site_title|default:'Famscribe admin' }}{% endblock %}
+{% block extrahead %}
+    {{ block.super }}
+    {% include 'common/brand_icons.html' %}
+{% endblock %}
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'common/css/admin_branding.css' %}">
+{% endblock %}
+{% block branding %}
+<div class="admin-brand">
+    <a href="{% url 'admin:index' %}"><img src="{% static 'common/branding/famscribe-wordmark.svg' %}" alt="famscribe" width="134" height="25"></a>
+    <span>operations</span>
+</div>
+{% endblock %}
+{% block nav-global %}{% endblock %}

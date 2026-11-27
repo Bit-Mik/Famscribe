@@ -23,3 +23,13 @@ Validation results are recorded in `NEXT_PHASE_PROGRESS.md` after final regressi
 The already-running development server retained its original view functions in memory. Its next sign-in request attempted the moved `apps.accounts.account_auth` import and returned HTTP 500. The server was restarted with Auth0 enabled, and thin compatibility modules now preserve the old authentication, creator setup, offer, page-address and identity-review import paths. They forward to the focused implementations and are retained interfaces. The retired Bloom implementation, signup form and unused signal remain removed.
 
 The local runner checks sign-in rendering alongside database readiness. Regression coverage recreates the old lazy import, checks compatibility contracts and rejects database-ready/page-broken startup. All 96 account and 12 runner tests pass. The live sign-in page returns HTTP 200 with Google, Auth0 and existing-password options. Existing accounts and records are preserved.
+
+## Repository hygiene — 18 November 2026
+
+Ignore local environment variants, dependency/build output, tool caches, coverage and browser reports, logs, generated Graphify data and branding drafts. The tracked `.env.example`, authored static assets, active templates, tests, deployment configuration and historical migrations remain source files. Docker context exclusions also cover local credentials and generated review artifacts.
+
+The four generated Tailwind/Cropper/HTMX assets are no longer tracked; `npm run build` recreates them from the committed frontend sources and dependency lockfile. The documented local setup, CI and Docker already build these assets; the local runner reports the build command if assets are missing.
+
+Removed the unreferenced `ChatThread.unread_count_for_creator` and `unread_count_for_buyer` properties and the inbox's unused unread-count annotation. No route, template, test or admin references those properties or the annotation. The existing read-state updates and inbox ordering/pagination remain in use. Account compatibility exports are retained as documented interfaces.
+
+Validation: all 251 Django tests on SQLite, 16 local-runner tests and 10 payment-client tests pass. Ruff, Python formatting, Prettier, the asset build, Django system checks, migration drift checks and diff whitespace checks pass. Ignore-rule probes cover 32 excluded paths and 12 retained source paths. The four generated files remain on disk, and the chat model syntax tree is unchanged except for the two removed properties. Browser, PostgreSQL and Docker staging suites were not rerun for this cleanup.

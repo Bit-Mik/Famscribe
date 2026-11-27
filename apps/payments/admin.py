@@ -84,6 +84,7 @@ class TransactionAdmin(ReadOnlyLedgerAdmin):
         'buyer_email',
         'transaction_type',
         'total_display',
+        'is_test_payment',
         'earnings_display',
         'colored_status',
         'created_at',
@@ -91,6 +92,7 @@ class TransactionAdmin(ReadOnlyLedgerAdmin):
     list_filter = (
         'status',
         'payment_source',
+        'is_test_payment',
         'transaction_type',
         'created_at',
     )

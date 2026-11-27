@@ -30,7 +30,7 @@ def save_post(creator, title, body, tier=None, media_file=None, post=None, publi
 
 def can_buyer_view_post(email, post):
     if post.tier_id is None:
-        return post.creator.user.is_active
+        return post.creator.is_available
     return bool(
         email and active_memberships(email, post.creator).filter(tier_id=post.tier_id).exists()
     )

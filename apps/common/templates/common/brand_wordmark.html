@@ -1,0 +1,5 @@
+{% load static %}
+<span data-brand-wordmark class="inline-flex shrink-0 {% if brand_size == 'small' %}w-20 h-4{% else %}w-28 h-6{% endif %}">
+    <img class="block w-full h-full dark:hidden" src="{% static 'common/branding/famscribe-wordmark-dark.svg' %}" alt="famscribe" width="560" height="104">
+    <img class="hidden w-full h-full dark:block" src="{% static 'common/branding/famscribe-wordmark.svg' %}" alt="famscribe" width="560" height="104">
+</span>

@@ -2,7 +2,6 @@ from urllib.parse import urlencode
 
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -43,11 +42,7 @@ def message_context(thread, viewer, before=None):
 @creator_required
 @require_GET
 def creator_inbox_view(request, thread_id=None):
-    threads = request.creator.chat_threads.annotate(
-        unread_creator=Count(
-            'messages', filter=Q(messages__sender_type='buyer', messages__is_read=False)
-        )
-    ).order_by('-updated_at')
+    threads = request.creator.chat_threads.order_by('-updated_at')
     page = Paginator(threads, 25).get_page(request.GET.get('page'))
     active = (
         get_object_or_404(ChatThread, pk=thread_id, creator=request.creator)
@@ -90,6 +85,7 @@ def buyer_chat_view(request, creator_slug):
         Creator.objects.select_related('user'),
         slug=creator_slug,
         user__is_active=True,
+        closed_at__isnull=True,
         suspended_at__isnull=True,
         is_chat_enabled=True,
     )
@@ -117,6 +113,7 @@ def buyer_send_message_view(request, creator_slug):
         Creator,
         slug=creator_slug,
         user__is_active=True,
+        closed_at__isnull=True,
         suspended_at__isnull=True,
         is_chat_enabled=True,
     )

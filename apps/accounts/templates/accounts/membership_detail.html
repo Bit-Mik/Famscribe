@@ -4,10 +4,10 @@
 {% block extra_head %}<link rel="canonical" href="{{ canonical_url }}">{% endblock %}
 {% block content %}
 <div class="max-w-5xl mx-auto break-words">
-{% if creator.user.is_active %}<a class="text-sm underline" href="{% url 'accounts:creator_profile' creator.slug %}">← {{ creator.user.get_full_name|default:creator.slug }}</a>{% endif %}
+{% if creator.is_available %}<a class="text-sm underline" href="{% url 'accounts:creator_profile' creator.slug %}">← {{ creator.user.get_full_name|default:creator.slug }}</a>{% endif %}
 <div class="grid md:grid-cols-2 gap-8 mt-6">
 <section class="space-y-5">
-{% if tier.cover_image and tier.is_active and creator.user.is_active %}<img class="w-full rounded-2xl" src="{{ tier.cover_image.url }}" alt="{{ tier.title }}">{% endif %}
+{% if tier.cover_image and tier.is_active and creator.is_available %}<img class="w-full rounded-2xl" src="{{ tier.cover_image.url }}" alt="{{ tier.title }}">{% endif %}
 <h1 class="text-3xl font-bold">{{ tier.title }}</h1><p class="whitespace-pre-wrap leading-relaxed text-zinc-600 dark:text-zinc-300">{{ tier.description }}</p>
 {% if benefits %}<h2 class="font-bold text-lg">What you get</h2><ul class="list-disc pl-5 space-y-2">{% for benefit in benefits %}<li>{{ benefit }}</li>{% endfor %}</ul>{% endif %}
 <p class="text-sm text-zinc-500">Access includes past and new posts assigned to {{ tier.title }} while your membership is active. Other memberships have their own content. Downloads sold separately are not included.</p>

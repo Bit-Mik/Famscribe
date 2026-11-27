@@ -15,6 +15,10 @@ class GatewayRejected(GatewayUnavailable):
     pass
 
 
+def is_test_mode():
+    return getattr(settings, 'IS_DEMO', False) or settings.RAZORPAY_KEY_ID.startswith('rzp_test_')
+
+
 def verify_signature(body, signature, secret):
     if not secret or not isinstance(signature, str):
         return False

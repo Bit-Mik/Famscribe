@@ -7,7 +7,6 @@
 {% endblock %}
 
 {% block content %}
-{% if form.errors %}<div class="p-4 mb-4 border rounded-lg" role="alert">{{ form.errors }}</div>{% endif %}
 <!-- Top Header & Action -->
 <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
     <div>
@@ -62,12 +61,12 @@
     </div>
 
     <!-- Edit Membership Modal for this Tier -->
-    <div id="edit-modal-backdrop-{{ tier.id }}" class="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm z-50 hidden opacity-0 transition-opacity duration-300 flex items-center justify-center p-4">
-        <div id="edit-modal-{{ tier.id }}" class="bg-white dark:bg-zinc-950 w-full max-w-4xl rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 transform scale-95 opacity-0 transition-all duration-300 overflow-hidden flex flex-col max-h-[90vh]">
+    <div id="edit-modal-backdrop-{{ tier.id }}" data-modal-backdrop class="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm z-50 hidden opacity-0 transition-opacity duration-300 flex items-center justify-center p-4">
+        <div id="edit-modal-{{ tier.id }}" role="dialog" aria-modal="true" aria-label="Edit membership" class="bg-white dark:bg-zinc-950 w-full max-w-4xl rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 transform scale-95 opacity-0 transition-all duration-300 overflow-hidden flex flex-col max-h-[90vh]">
             
             <div class="flex justify-between items-center p-5 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
                 <h3 class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Edit {{ tier.title }}</h3>
-                <button onclick="closeEditModal({{ tier.id }})" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-900">
+                <button onclick="closeEditModal({{ tier.id }})" aria-label="Close membership editor" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-900">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
@@ -80,9 +79,9 @@
                             <h4 class="text-[14px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Media Attachment</h4>
                             
                             <div class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-950/50">
-                                <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Cover Image</label>
+                                <label for="tier-{{ tier.id }}-cover_image" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Cover Image</label>
                                 <p class="text-[11px] text-zinc-500 mb-3">Public image that represents this membership.</p>
-                                <input type="file" name="cover_image" accept="image/*" class="w-full text-[13px] text-zinc-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-[13px] file:font-semibold file:bg-zinc-100 file:text-zinc-900 hover:file:bg-zinc-200 dark:file:bg-zinc-800 dark:file:text-zinc-100 dark:hover:file:bg-zinc-700 transition-colors border border-dashed border-zinc-300 dark:border-zinc-700 p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900/50 cursor-pointer">
+                                <input type="file" name="cover_image" id="tier-{{ tier.id }}-cover_image" accept=".jpg,.jpeg,.png,.webp,.gif" data-upload-max-bytes="10485760" class="w-full text-[13px] text-zinc-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-[13px] file:font-semibold file:bg-zinc-100 file:text-zinc-900 hover:file:bg-zinc-200 dark:file:bg-zinc-800 dark:file:text-zinc-100 dark:hover:file:bg-zinc-700 transition-colors border border-dashed border-zinc-300 dark:border-zinc-700 p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900/50 cursor-pointer">
                             </div>
                         </div>
 
@@ -91,24 +90,24 @@
                             <h4 class="text-[14px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Membership Details</h4>
                             
                             <div>
-                                <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Title</label>
-                                <input type="text" name="title" value="{{ tier.title }}" required class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
+                                <label for="tier-{{ tier.id }}-title" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Title</label>
+                                <input type="text" name="title" id="tier-{{ tier.id }}-title" value="{{ tier.title }}" required class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
                             </div>
                             
                             <div>
-                                <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Price (₹)</label>
-                                <input type="number" name="price_in_inr" value="{{ tier.price_in_inr }}" min="0" step="0.01" required class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
-                                <p class="text-[12px] text-zinc-500 mt-1.5 font-medium">Minimum price is ₹49.</p>
+                                <label for="tier-{{ tier.id }}-price_in_inr" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Price (₹)</label>
+                                <input type="number" data-min-paid-price="{{ minimum_paid_price }}" name="price_in_inr" id="tier-{{ tier.id }}-price_in_inr" value="{{ tier.price_in_inr }}" min="0" max="999999.99" step="0.01" required class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
+                                <p class="text-[12px] text-zinc-500 mt-1.5 font-medium">Use 0 for free, or ₹{{ minimum_paid_price }} or more for a paid membership.</p>
                             </div>
                             
                             <div>
-                                <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Description</label>
-                                <textarea name="description" rows="2" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none">{{ tier.description }}</textarea>
+                                <label for="tier-{{ tier.id }}-description" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Description</label>
+                                <textarea name="description" id="tier-{{ tier.id }}-description" rows="2" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none">{{ tier.description }}</textarea>
                             </div>
                             
                             <div>
-                                <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Benefits (one per line)</label>
-                                <textarea name="benefits" rows="4" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none">{{ tier.benefits }}</textarea>
+                                <label for="tier-{{ tier.id }}-benefits" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Benefits (one per line)</label>
+                                <textarea name="benefits" id="tier-{{ tier.id }}-benefits" rows="4" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none">{{ tier.benefits }}</textarea>
                             </div>
                         </div>
                     </div>
@@ -133,20 +132,20 @@
 </div>
 
 <!-- Add Membership Modal -->
-<div id="membership-modal-backdrop" class="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm z-50 hidden opacity-0 transition-opacity duration-300 flex items-center justify-center p-4">
-    <div id="membership-modal" class="bg-white dark:bg-zinc-950 w-full max-w-4xl rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 transform scale-95 opacity-0 transition-all duration-300 overflow-hidden flex flex-col max-h-[90vh]">
+<div id="membership-modal-backdrop" data-modal-backdrop class="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm z-50 {% if not form.errors %}hidden opacity-0{% endif %} transition-opacity duration-300 flex items-center justify-center p-4">
+    <div id="membership-modal" role="dialog" aria-modal="true" aria-labelledby="membership-modal-title" class="bg-white dark:bg-zinc-950 w-full max-w-4xl rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 transform {% if not form.errors %}scale-95 opacity-0{% endif %} transition-all duration-300 overflow-hidden flex flex-col max-h-[90vh]">
         
         <!-- Modal Header -->
         <div class="flex justify-between items-center p-5 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
-            <h3 class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Create New Membership</h3>
-            <button onclick="closeMembershipModal()" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-900">
+            <h3 id="membership-modal-title" class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Create New Membership</h3>
+            <button onclick="closeMembershipModal()" aria-label="Close membership form" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-900">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
 
         <!-- Modal Body (Split Layout) -->
         <form id="membership-form" method="POST" enctype="multipart/form-data" class="flex flex-col flex-1 overflow-hidden">
-            {% csrf_token %}
+            {% csrf_token %}{% include 'common/form_field_metadata.html' %}{{ form.non_field_errors }}
             
             <div class="overflow-y-auto custom-scrollbar flex flex-col md:flex-row flex-1">
                 
@@ -154,8 +153,8 @@
                 <div class="md:w-[45%] p-6 bg-zinc-50/50 dark:bg-zinc-900/20 border-b md:border-b-0 md:border-r border-zinc-200 dark:border-zinc-800 flex flex-col">
                     <label class="block text-[14px] font-bold text-zinc-900 dark:text-zinc-100 mb-3">Media Attachment</label>
                     
-                    <div id="tier-dropzone" class="flex-1 min-h-[250px] border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl p-6 text-center cursor-pointer hover:border-zinc-500 dark:hover:border-zinc-500 transition-colors bg-white dark:bg-zinc-900/50 flex flex-col items-center justify-center relative overflow-hidden group">
-                        <input type="file" name="{{ form.cover_image.html_name }}" id="tier-file-upload" class="hidden" accept="image/*">
+                    <div id="tier-dropzone" data-upload-control role="button" tabindex="0" aria-label="Choose membership cover" class="flex-1 min-h-[250px] border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl p-6 text-center cursor-pointer hover:border-zinc-500 dark:hover:border-zinc-500 transition-colors bg-white dark:bg-zinc-900/50 flex flex-col items-center justify-center relative overflow-hidden group">
+                        <input type="file" name="{{ form.cover_image.html_name }}" id="tier-file-upload" class="hidden" accept=".jpg,.jpeg,.png,.webp,.gif" data-upload-max-bytes="10485760">
                         
                         <!-- Upload Prompt -->
                         <div id="tier-upload-prompt" class="flex flex-col items-center pointer-events-none transition-opacity">
@@ -187,27 +186,27 @@
                         
                         <div>
                             <label for="{{ form.title.id_for_label }}" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Title</label>
-                            <input type="text" name="{{ form.title.html_name }}" id="{{ form.title.id_for_label }}" required
+                            <input type="text" name="{{ form.title.html_name }}" id="{{ form.title.id_for_label }}" value="{{ form.title.value|default_if_none:'' }}" maxlength="150" required
                                 class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
                         </div>
 
                         <div>
                             <label for="{{ form.price_in_inr.id_for_label }}" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Price (₹)</label>
-                            <input type="number" name="{{ form.price_in_inr.html_name }}" id="{{ form.price_in_inr.id_for_label }}" required placeholder="49" min="0" step="0.01"
+                            <input type="number" data-min-paid-price="{{ minimum_paid_price }}" name="{{ form.price_in_inr.html_name }}" id="{{ form.price_in_inr.id_for_label }}" value="{{ form.price_in_inr.value|default_if_none:'' }}" required placeholder="{{ minimum_paid_price }}" min="0" max="999999.99" step="0.01"
                                 class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
-                            <p class="text-[12px] text-zinc-500 mt-1.5 font-medium">Minimum price is ₹49.</p>
+                            <p class="text-[12px] text-zinc-500 mt-1.5 font-medium">Use 0 for free, or ₹{{ minimum_paid_price }} or more for a paid membership.</p>
                         </div>
 
                         <div>
                             <label for="{{ form.description.id_for_label }}" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Description</label>
                             <textarea name="{{ form.description.html_name }}" id="{{ form.description.id_for_label }}" rows="2"
-                                class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none"></textarea>
+                                class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none">{{ form.description.value|default_if_none:'' }}</textarea>
                         </div>
 
                         <div>
                             <label for="{{ form.benefits.id_for_label }}" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Benefits (one per line)</label>
                             <textarea name="{{ form.benefits.html_name }}" id="{{ form.benefits.id_for_label }}" rows="4"
-                                class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none"></textarea>
+                                class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none">{{ form.benefits.value|default_if_none:'' }}</textarea>
                         </div>
                 </div>
             </div>
@@ -225,9 +224,6 @@
     </div>
 </div>
 
-<!-- Custom Toast Notification -->
-<div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
 <style>
 /* Subtle scrollbar for modal */
 .custom-scrollbar::-webkit-scrollbar {
@@ -244,65 +240,14 @@
     background-color: #3f3f46;
 }
 
-@keyframes slideUpFade {
-    0% { opacity: 0; transform: translateY(20px); }
-    100% { opacity: 1; transform: translateY(0); }
-}
-.toast-enter {
-    animation: slideUpFade 0.3s ease forwards;
-}
 </style>
 
 <script>
-    // Modal Logic
     window.openMembershipModal = function() {
-        const modalBackdrop = document.getElementById('membership-modal-backdrop');
-        const modal = document.getElementById('membership-modal');
-        if (!modalBackdrop || !modal) return;
-
-        modalBackdrop.classList.remove('hidden');
-        void modalBackdrop.offsetWidth;
-        modalBackdrop.classList.remove('opacity-0');
-        modal.classList.remove('scale-95', 'opacity-0');
-        document.body.style.overflow = 'hidden';
+        window.FamscribeDialogs.open(document.getElementById('membership-modal-backdrop'));
     };
-
     window.closeMembershipModal = function() {
-        const modalBackdrop = document.getElementById('membership-modal-backdrop');
-        const modal = document.getElementById('membership-modal');
-        if (!modalBackdrop || !modal) return;
-
-        modalBackdrop.classList.add('opacity-0');
-        modal.classList.add('scale-95', 'opacity-0');
-        setTimeout(() => {
-            modalBackdrop.classList.add('hidden');
-            document.body.style.overflow = '';
-        }, 300);
-    };
-
-    document.addEventListener('click', (e) => {
-        const modalBackdrop = document.getElementById('membership-modal-backdrop');
-        if (modalBackdrop && e.target === modalBackdrop) {
-            closeMembershipModal();
-        }
-    });
-
-    // Toast Logic
-    window.showToast = function(message) {
-        const container = document.getElementById('toast-container');
-        const toast = document.createElement('div');
-        toast.className = 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-5 py-3 rounded-lg shadow-lg text-[13px] font-semibold flex items-center gap-2 toast-enter pointer-events-auto';
-        toast.innerHTML = `
-            <svg class="w-4 h-4 text-emerald-400 dark:text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-            ${message}
-        `;
-        container.appendChild(toast);
-        
-        setTimeout(() => {
-            toast.style.opacity = '0';
-            toast.style.transition = 'opacity 0.3s ease';
-            setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        window.FamscribeDialogs.close(document.getElementById('membership-modal-backdrop'));
     };
 
     // AJAX Delete Logic
@@ -325,37 +270,23 @@
                 card.style.opacity = '0';
                 card.style.transform = 'scale(0.95)';
                 setTimeout(() => card.remove(), 300);
-                showToast("Membership archived successfully.");
+                window.FamscribeNotifications.show("Membership archived successfully.", 'success');
             } else {
-                alert("Failed to archive membership. Please try again.");
+                window.FamscribeNotifications.show("Failed to archive membership. Please try again.");
             }
         })
         .catch(err => {
             console.error(err);
-            alert("An error occurred. Please try again.");
+            window.FamscribeNotifications.show("An error occurred. Please try again.");
         });
     };
 
     // AJAX Edit Logic
     window.openEditModal = function(tierId) {
-        const backdrop = document.getElementById(`edit-modal-backdrop-${tierId}`);
-        const modal = document.getElementById(`edit-modal-${tierId}`);
-        backdrop.classList.remove('hidden');
-        void backdrop.offsetWidth;
-        backdrop.classList.remove('opacity-0');
-        modal.classList.remove('scale-95', 'opacity-0');
-        document.body.style.overflow = 'hidden';
+        window.FamscribeDialogs.open(document.getElementById(`edit-modal-backdrop-${tierId}`));
     };
-
     window.closeEditModal = function(tierId) {
-        const backdrop = document.getElementById(`edit-modal-backdrop-${tierId}`);
-        const modal = document.getElementById(`edit-modal-${tierId}`);
-        backdrop.classList.add('opacity-0');
-        modal.classList.add('scale-95', 'opacity-0');
-        setTimeout(() => {
-            backdrop.classList.add('hidden');
-            document.body.style.overflow = '';
-        }, 300);
+        window.FamscribeDialogs.close(document.getElementById(`edit-modal-backdrop-${tierId}`));
     };
 
     window.submitEditForm = function(event, tierId, url) {
@@ -381,7 +312,7 @@
         .then(data => {
             if (data.success) {
                 closeEditModal(tierId);
-                showToast("Membership updated successfully!");
+                window.FamscribeNotifications.show("Membership updated successfully!", 'success');
                 
                 // Update DOM elements dynamically without reloading the page
                 const card = document.getElementById(`tier-card-${tierId}`);
@@ -407,12 +338,22 @@
                     }
                 }
             } else {
-                alert("Error updating membership. Check your inputs.");
+                let firstInvalid;
+                for (const [name, errors] of Object.entries(data.errors || {})) {
+                    const field = form.elements.namedItem(name);
+                    if (field) {
+                        window.FamscribeValidation.setError(field, errors.join(' '));
+                        firstInvalid ||= field;
+                    } else window.FamscribeNotifications.show(errors.join(' '));
+                }
+                firstInvalid?.focus();
+                if (!Object.keys(data.errors || {}).length)
+                    window.FamscribeNotifications.show("The membership could not be updated. Please try again.");
             }
         })
         .catch(err => {
             console.error(err);
-            alert("An error occurred while saving.");
+            window.FamscribeNotifications.show("An error occurred while saving.");
         })
         .finally(() => {
             if(submitBtn) submitBtn.disabled = false;
@@ -428,6 +369,13 @@
     const tierRemoveFileBtn = document.getElementById('tier-remove-file-btn');
 
     if (tierDropzone && tierFileInput) {
+        tierDropzone.addEventListener('keydown', (event) => {
+            if (event.target === tierDropzone && ['Enter', ' '].includes(event.key)) {
+                event.preventDefault();
+                tierFileInput.click();
+            }
+        });
+        let previewUrl;
         tierDropzone.addEventListener('click', () => {
             if (tierMediaPreviewContainer.classList.contains('hidden')) {
                 tierFileInput.click();
@@ -475,7 +423,9 @@
                     tierFileInput.files = dt.files;
                 }
 
-                const objectUrl = URL.createObjectURL(file);
+                if (!window.FamscribeValidation.validateField(tierFileInput)) return;
+                if (previewUrl) URL.revokeObjectURL(previewUrl);
+                const objectUrl = previewUrl = URL.createObjectURL(file);
                 
                 tierUploadPrompt.classList.add('hidden');
                 tierMediaPreviewContainer.classList.remove('hidden');
@@ -488,6 +438,8 @@
         tierRemoveFileBtn.addEventListener('click', (e) => {
             e.stopPropagation(); 
             tierFileInput.value = "";
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+            tierFileInput.dispatchEvent(new Event('change', { bubbles: true }));
             tierUploadPrompt.classList.remove('hidden');
             tierMediaPreviewContainer.classList.add('hidden');
             tierImagePreview.src = "";

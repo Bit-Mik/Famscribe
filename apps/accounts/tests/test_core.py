@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -22,6 +23,37 @@ from apps.payments.gateway import GatewayUnavailable
 
 
 class AccountsTests(ProjectTestCase):
+    def test_identity_missing_fields_are_inline_and_cannot_change_verification(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse('accounts:kyc_mock_submit'), {'id_type': 'pan', 'id_number': ''}
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.context['form'].errors), {'kyc_id_number', 'kyc_id_document'})
+        self.assertContains(response, 'aria-invalid="true"', count=2, status_code=400)
+        # Three document controls plus the reusable, inert warning template.
+        self.assertContains(response, 'data-field-warning', count=4, status_code=400)
+        self.creator.refresh_from_db()
+        self.assertEqual(self.creator.kyc_status, 'verified')
+        self.assertFalse(self.creator.kyc_id_document)
+
+    def test_identity_invalid_upload_preserves_other_fields_and_marks_only_the_file(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse('accounts:kyc_mock_submit'),
+            {
+                'id_type': 'passport',
+                'id_number': 'SAMPLE0001',
+                'id_document': SimpleUploadedFile('document.pdf', b'invalid file'),
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.context['form'].errors), {'kyc_id_document'})
+        self.assertContains(response, 'value="SAMPLE0001"', status_code=400)
+        self.assertContains(response, 'aria-invalid="true"', count=1, status_code=400)
+        self.creator.refresh_from_db()
+        self.assertFalse(self.creator.kyc_id_document)
+
     def test_email_only_session_is_not_authenticated(self):
         self.txn(confirmed=True, product=self.product)
         session = self.client.session

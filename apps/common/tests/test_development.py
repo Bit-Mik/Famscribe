@@ -17,8 +17,34 @@ from apps.common.backups import backup_local, digest, restore_local
 from apps.common.demo import seed_demo
 from apps.common.health import expected_migrations
 from apps.common.logging import JsonFormatter
+from apps.common.storage import DevelopmentStaticFilesStorage
 from apps.payments.models import Transaction
 from apps.products.models import DigitalProduct
+
+
+class DevelopmentAssetTests(SimpleTestCase):
+    def test_asset_url_changes_with_content_even_when_size_and_timestamp_do_not(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'dashboard.css'
+            path.write_text('old styles')
+            timestamp = path.stat().st_mtime_ns
+            with patch('apps.common.storage.finders.find', return_value=str(path)):
+                storage = DevelopmentStaticFilesStorage()
+                initial = storage.url('common/css/dashboard.css')
+                self.assertEqual(storage.url('common/css/dashboard.css'), initial)
+                path.write_text('new styles')
+                os.utime(path, ns=(timestamp, timestamp))
+                updated = storage.url('common/css/dashboard.css')
+                self.assertNotEqual(updated, initial)
+                self.assertIn('dashboard.css?v=', updated)
+
+    def test_missing_local_asset_keeps_its_normal_url(self):
+        with patch('apps.common.storage.finders.find', return_value=None):
+            self.assertTrue(
+                DevelopmentStaticFilesStorage().url('missing.css').endswith('missing.css')
+            )
 
 
 class HealthTests(TestCase):

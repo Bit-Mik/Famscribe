@@ -28,7 +28,7 @@
         <div class="p-5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-4 bg-zinc-50/50 dark:bg-zinc-900/60">
             <div class="flex items-center gap-3">
                 {% if creator.profile_picture %}
-                <img src="{{ creator.profile_picture.url }}" class="w-11 h-11 rounded-full object-cover border border-zinc-200 dark:border-zinc-700">
+                <img src="{{ creator.profile_picture.url }}" alt="{{ creator.user.get_full_name|default:creator.slug }}" class="w-11 h-11 rounded-full object-cover border border-zinc-200 dark:border-zinc-700">
                 {% else %}
                 <div class="w-11 h-11 rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center font-bold text-base">
                     {{ creator.user.get_full_name|default:creator.slug|slice:":1"|upper }}
@@ -89,7 +89,7 @@
                     {% csrf_token %}
                     <input type="hidden" name="request_key"><input type="hidden" name="expected_amount" value="{{ cost_paise }}">
                     <input type="text"
-                           name="body" maxlength="2000"
+                           name="body" maxlength="2000" aria-label="Message"
                            placeholder="Type a message to {{ creator.user.get_full_name|default:creator.slug }}..."
                            required
                            autocomplete="off"

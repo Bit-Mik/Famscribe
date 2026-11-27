@@ -35,6 +35,80 @@ test.beforeEach(async ({ page }, info) => {
     await isolate(page, `${info.project.name}:${info.title}`);
 });
 
+test('wordmark follows the theme across public, creator and admin pages', async ({
+    page,
+}, info) => {
+    for (const url of ['/', '/creator/auth/sign-in/']) {
+        await page.goto(url);
+        for (const theme of ['light', 'dark']) {
+            await page.evaluate((value) => {
+                localStorage.setItem('famscribe-theme', value);
+                document.documentElement.classList.toggle('dark', value === 'dark');
+            }, theme);
+            const logo = page.locator('nav [data-brand-wordmark] img:visible');
+            await expect(logo).toHaveCount(1);
+            await expect(logo).toHaveJSProperty('naturalWidth', 560);
+            await expect(logo).toHaveAttribute('alt', 'famscribe');
+            await expect(logo).toHaveAttribute(
+                'src',
+                theme === 'dark' ? /famscribe-wordmark\.svg/ : /famscribe-wordmark-dark\.svg/,
+            );
+            await expect(page.locator('footer [data-brand-wordmark] img:visible')).toHaveCount(1);
+            expect(
+                await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+            ).toBe(true);
+        }
+        const icon = await page.locator('link[rel="icon"]').getAttribute('href');
+        expect((await page.request.get(icon)).ok()).toBe(true);
+    }
+    await loginCreator(page, fixtures().credentials.creator);
+    await expect(page.locator('nav [data-brand-wordmark] img:visible')).toHaveJSProperty(
+        'naturalWidth',
+        560,
+    );
+    await screenshot(page, 'creator-branded-dashboard', info);
+    await page.goto('/admin/login/?next=/admin/');
+    await page.getByLabel('Username:').fill(fixtures().bank_operator.username);
+    await page.getByLabel('Password:').fill(fixtures().bank_operator.password);
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/$/);
+    await expect(page.locator('.admin-brand img')).toHaveJSProperty('naturalWidth', 560);
+    await expect(page.locator('.admin-brand a')).toHaveAttribute('href', '/admin/');
+    await expect(page.locator('#header')).toHaveCSS('background-color', 'rgb(9, 9, 11)');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+    );
+    await screenshot(page, 'admin-branded-review-queue', info);
+});
+
+test('bank status agrees across dashboard and payouts and completed setup disappears', async ({
+    page,
+}, info) => {
+    for (const state of ['check_pending', 'ready']) {
+        await page.context().clearCookies();
+        await loginCreator(page, fixtures().setup_creators[info.project.name][state]);
+        const expected = state === 'ready' ? 'Verified' : 'Bank check pending';
+        await expect(page.locator('[data-payout-method] [data-bank-status]')).toHaveText(expected);
+        const setup = page.locator('[data-creator-setup]');
+        await expect(setup).toHaveCount(0);
+        await page.goto('/creator/dashboard/payouts/');
+        await expect(page.locator('[data-bank-status]')).toHaveText(expected);
+        if (state === 'ready')
+            await expect(page.locator('[data-bank-review-state]')).toContainText('Bank verified');
+        else
+            await expect(page.locator('[data-bank-review-state]')).toContainText(
+                'The separate bank check must finish',
+            );
+        await expect(page.getByRole('button', { name: /^Request Payout/ })).toBeDisabled();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+            true,
+        );
+        await page.goto('/creator/dashboard/');
+        await page.evaluate(() => document.documentElement.classList.add('dark'));
+        await screenshot(page, `bank-setup-${state}`, info);
+    }
+});
+
 test('bank popup submits pending details and operator review messages reach the creator', async ({
     page,
     browser,
@@ -56,27 +130,41 @@ test('bank popup submits pending details and operator review messages reach the 
     await expect(opener).toBeFocused();
     await opener.click();
     await dialog.getByLabel('Account holder name').fill('Browser Review Creator');
-    await dialog.getByLabel('Account number', { exact: true }).fill('invalid');
-    await dialog.getByLabel('IFSC code').fill('HDFC0001234');
+    const number = dialog.getByLabel('Account number', { exact: true });
+    await number.pressSequentially('00ab0123456789');
+    await expect(number).toHaveValue('000123456789');
+    await number.evaluate((input) => {
+        input.value = '00a0123b45';
+        input.dispatchEvent(
+            new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }),
+        );
+    });
+    await expect(number).toHaveValue('00012345');
+    await number.fill('123');
+    await dialog.getByLabel('IFSC code').fill('hdfc0001234');
     await dialog.getByLabel('Bank name').fill('HDFC Bank');
     await dialog.getByLabel('Branch name').fill('Salt Lake');
     await dialog.getByLabel('Account type').selectOption('savings');
+    await expect(dialog.getByLabel('Account holder name')).toHaveValue('BROWSER REVIEW CREATOR');
+    await expect(dialog.getByLabel('Bank name')).toHaveValue('HDFC BANK');
+    await expect(dialog.getByLabel('Branch name')).toHaveValue('SALT LAKE');
+    await expect(dialog.getByLabel('IFSC code')).toHaveValue('HDFC0001234');
     const accountType = dialog.getByLabel('Account type');
     await expect(accountType).toHaveCSS('appearance', 'none');
     await expect(accountType).toHaveCSS('background-position', 'calc(100% - 14px) 50%');
     expect(
         await accountType.evaluate((element) => parseInt(getComputedStyle(element).paddingRight)),
     ).toBeGreaterThanOrEqual(40);
-    // Disable browser constraints so the server's failed submission is exercised.
-    await dialog.locator('form').evaluate((form) => {
-        form.noValidate = true;
+    // Explicitly bypass shared validation to exercise the server's failed submission.
+    await dialog.getByRole('button', { name: 'Submit for review' }).evaluate((button) => {
+        button.formNoValidate = true;
     });
     await dialog.getByRole('button', { name: 'Submit for review' }).click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Enter a valid bank account number.')).toBeVisible();
-    await expect(dialog.getByLabel('Account holder name')).toHaveValue('Browser Review Creator');
-    await expect(dialog.getByLabel('Account number', { exact: true })).toHaveValue('invalid');
-    await expect(dialog.getByLabel('Bank name')).toHaveValue('HDFC Bank');
+    await expect(dialog.getByLabel('Account holder name')).toHaveValue('BROWSER REVIEW CREATOR');
+    await expect(dialog.getByLabel('Account number', { exact: true })).toHaveValue('123');
+    await expect(dialog.getByLabel('Bank name')).toHaveValue('HDFC BANK');
     await expect(dialog.getByLabel('Account number', { exact: true })).toBeFocused();
     await dialog.getByLabel('Account number', { exact: true }).fill('123456789012');
     await dialog.getByRole('button', { name: 'Submit for review' }).click();
@@ -105,6 +193,7 @@ test('bank popup submits pending details and operator review messages reach the 
             .locator('#id_review_reason')
             .fill('Please correct the account holder name to match your bank records.');
         await operator.locator('input[name=_save]').click();
+        await expect(operator).toHaveURL(/\/admin\/accounts\/bankaccount\/$/);
         await page.reload();
         await expect(state).toContainText('Bank details need changes');
         await expect(state).toContainText(
@@ -112,8 +201,8 @@ test('bank popup submits pending details and operator review messages reach the 
         );
         await page.getByRole('button', { name: 'Update Bank Details', exact: true }).click();
         const update = page.getByRole('dialog', { name: 'Update bank details' });
-        await expect(update.getByLabel('Bank name')).toHaveValue('HDFC Bank');
-        await expect(update.getByLabel('Branch name')).toHaveValue('Salt Lake');
+        await expect(update.getByLabel('Bank name')).toHaveValue('HDFC BANK');
+        await expect(update.getByLabel('Branch name')).toHaveValue('SALT LAKE');
         await expect(update.getByLabel('Account type')).toHaveValue('savings');
         await expect(update.getByLabel('Account number', { exact: true })).toHaveValue('');
         await update.getByLabel('Account holder name').fill('Corrected Browser Creator');
@@ -130,12 +219,16 @@ test('bank popup submits pending details and operator review messages reach the 
             .locator('#id_review_reason')
             .fill('Your corrected bank details passed our review.');
         await operator.locator('input[name=_save]').click();
+        await expect(operator).toHaveURL(/\/admin\/accounts\/bankaccount\/$/);
         await page.reload();
         await expect(state).toContainText('Bank details approved');
         await expect(state).toContainText('The separate bank check must finish');
         await expect(page.getByRole('button', { name: /^Request Payout/ })).toBeDisabled();
         await page.getByRole('button', { name: 'Update Bank Details', exact: true }).click();
         await screenshot(page, 'bank-review-dialog', info);
+        await operator.goto('http://127.0.0.1:8091/creator/dashboard/');
+        await expect(operator).toHaveURL(/\/admin\/$/);
+        await expect(operator.locator('body')).not.toContainText('A creator account is required.');
     } finally {
         await context.close();
     }
@@ -263,4 +356,66 @@ test('identity arrow has right padding and dashboard breadcrumb follows the curr
         );
         await screenshot(page, `identity-arrow-${width}`, info);
     }
+});
+
+test('identity validation marks missing fields and shows upload errors inline', async ({
+    page,
+}, info) => {
+    await loginCreator(page, fixtures().credentials.creator);
+    await page.goto('/creator/dashboard/kyc-onboarding/');
+    const form = page.locator('form[action$="/kyc-mock-submit/"]');
+    const number = page.getByLabel('ID / Document Number');
+    const file = page.getByLabel('Upload Document Image or PDF');
+    let submissions = 0;
+    page.on('request', (request) => {
+        if (request.method() === 'POST' && request.url().includes('/kyc-mock-submit/'))
+            submissions++;
+    });
+    await expect(form).toHaveAttribute('novalidate', '');
+    await page.getByRole('button', { name: 'Submit for Review', exact: true }).click();
+    for (const control of [number, file]) {
+        await expect(control).toHaveAttribute('aria-invalid', 'true');
+        await expect(control.locator('xpath=..').locator('[data-field-warning]')).toBeVisible();
+        const warning = control.locator('xpath=..').locator('[data-field-warning] svg');
+        const bounds = await warning.boundingBox();
+        const fieldBounds = await control.boundingBox();
+        expect(bounds.width).toBe(16);
+        expect(bounds.height).toBe(16);
+        expect(bounds.x).toBeGreaterThan(fieldBounds.x + fieldBounds.width - 40);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(fieldBounds.x + fieldBounds.width);
+        expect(
+            Math.abs(bounds.y + bounds.height / 2 - fieldBounds.y - fieldBounds.height / 2),
+        ).toBeLessThan(1);
+        await expect(warning).toHaveCSS('stroke', 'rgb(239, 68, 68)');
+    }
+    await expect(number).toBeFocused();
+    await expect(number).toHaveCSS('border-color', 'rgb(220, 38, 38)');
+    expect(submissions).toBe(0);
+    await number.fill('SAMPLE0001');
+    await expect(number).toHaveAttribute('aria-invalid', 'false');
+    await page.getByRole('button', { name: 'Submit for Review', exact: true }).click();
+    await expect(file).toBeFocused();
+    await expect(page.locator('#kyc-document-file-error')).toHaveText('Upload your document.');
+    expect(submissions).toBe(0);
+    await page.getByRole('button', { name: 'Toggle dark mode' }).click();
+    await expect(file).toHaveCSS('border-color', 'rgb(248, 113, 113)');
+    await screenshot(page, 'identity-required-field', info);
+    await file.setInputFiles({
+        name: 'document.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('invalid file'),
+    });
+    await expect(file).toHaveAttribute('aria-invalid', 'false');
+    await expect(file.locator('xpath=..').locator('[data-field-warning]')).toBeHidden();
+    const response = page.waitForResponse(
+        (response) =>
+            response.url().includes('/kyc-mock-submit/') && response.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Submit for Review', exact: true }).click();
+    expect((await response).status()).toBe(400);
+    await expect(number).toHaveValue('SAMPLE0001');
+    await expect(number).toHaveAttribute('aria-invalid', 'false');
+    await expect(file).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#kyc-document-file-error')).not.toBeEmpty();
+    await expect(file).toBeFocused();
 });

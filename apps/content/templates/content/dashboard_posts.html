@@ -7,7 +7,6 @@
 {% endblock %}
 
 {% block content %}
-{% if form.errors %}<div class="p-4 mb-4 border rounded-lg" role="alert">{{ form.errors }}</div>{% endif %}
 <!-- Top Header & Action -->
 <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
     <div>
@@ -28,10 +27,10 @@
         <!-- Left: Image -->
         {% if post.media_file %}
         <div class="w-28 h-28 flex-shrink-0 rounded-lg overflow-hidden bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center">
-            {% if post.media_file.url|lower|slice:"-4:" == ".mp4" or post.media_file.url|lower|slice:"-5:" == ".webm" %}
+            {% if post.media_type %}
                 <svg class="w-8 h-8 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             {% else %}
-                <img src="{{ post.media_file.url }}" class="w-full h-full object-cover">
+                {% if post.media_is_image %}<img src="{{ post.media_file.url }}" alt="{{ post.title }}" class="w-full h-full object-cover">{% else %}<a href="{{ post.media_file.url }}" class="text-xs underline p-3">View attachment</a>{% endif %}
             {% endif %}
         </div>
         {% else %}
@@ -56,20 +55,6 @@
                 <span class="bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap border border-emerald-200 dark:border-emerald-800/30 shadow-sm">Free / Public</span>
             {% endif %}
             
-            <!-- Stats & Actions -->
-            <div class="flex items-center gap-4 text-zinc-400 dark:text-zinc-500">
-                <!-- Likes -->
-                <div class="flex items-center gap-1.5" title="Likes">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
-                    <span class="text-[13px] font-semibold">0</span>
-                </div>
-                <!-- Comments -->
-                <div class="flex items-center gap-1.5" title="Comments">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-                    <span class="text-[13px] font-semibold">0</span>
-                </div>
-            </div>
-
             <!-- Action Buttons -->
             <div class="flex items-center gap-2 mt-1">
                 <a href="{% url 'content:post_edit' post.id %}" class="px-2.5 py-1 text-[12px] font-semibold rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors">
@@ -96,13 +81,13 @@
 </div>
 
 <!-- Add Post Modal -->
-<div id="post-modal-backdrop" class="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm z-50 hidden opacity-0 transition-opacity duration-300 flex items-center justify-center p-4">
-    <div id="post-modal" class="bg-white dark:bg-zinc-950 w-full max-w-4xl rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 transform scale-95 opacity-0 transition-all duration-300 overflow-hidden flex flex-col max-h-[90vh]">
+<div id="post-modal-backdrop" data-modal-backdrop class="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm z-50 {% if not form.errors %}hidden opacity-0{% endif %} transition-opacity duration-300 flex items-center justify-center p-4">
+    <div id="post-modal" role="dialog" aria-modal="true" aria-labelledby="post-modal-title" class="bg-white dark:bg-zinc-950 w-full max-w-4xl rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 transform {% if not form.errors %}scale-95 opacity-0{% endif %} transition-all duration-300 overflow-hidden flex flex-col max-h-[90vh]">
         
         <!-- Modal Header -->
         <div class="flex justify-between items-center p-5 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
-            <h3 class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Create New Post</h3>
-            <button onclick="closePostModal()" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-900">
+            <h3 id="post-modal-title" class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Create New Post</h3>
+            <button onclick="closePostModal()" aria-label="Close post form" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-900">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -112,11 +97,11 @@
             
             <!-- Left Side: Media Upload -->
             <div class="md:w-1/2 p-6 bg-zinc-50/50 dark:bg-zinc-900/20 border-b md:border-b-0 md:border-r border-zinc-200 dark:border-zinc-800 flex flex-col">
-                <label class="block text-[14px] font-bold text-zinc-900 dark:text-zinc-100 mb-3">Media Attachment</label>
+                <label for="file-upload" class="block text-[14px] font-bold text-zinc-900 dark:text-zinc-100 mb-3">Media Attachment</label>
                 
-                <div id="dropzone" class="flex-1 min-h-[250px] border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl p-6 text-center cursor-pointer hover:border-zinc-500 dark:hover:border-zinc-500 transition-colors bg-white dark:bg-zinc-900/50 flex flex-col items-center justify-center relative overflow-hidden group">
+                <div id="dropzone" data-upload-control role="button" tabindex="0" aria-label="Choose post attachment" class="flex-1 min-h-[250px] border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl p-6 text-center cursor-pointer hover:border-zinc-500 dark:hover:border-zinc-500 transition-colors bg-white dark:bg-zinc-900/50 flex flex-col items-center justify-center relative overflow-hidden group">
                     <!-- The actual file input is linked to the form using the 'form' attribute so it submits with the main form -->
-                    <input type="file" name="{{ form.media_file.html_name }}" id="file-upload" form="post-form" class="hidden" accept="image/*,video/*">
+                    <input type="file" name="{{ form.media_file.html_name }}" id="file-upload" form="post-form" class="hidden" accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.webm,.mov,.pdf" data-upload-max-bytes="52428800">
                     
                     <!-- Upload Prompt -->
                     <div id="upload-prompt" class="flex flex-col items-center pointer-events-none transition-opacity">
@@ -125,12 +110,13 @@
                         </div>
                         <p class="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">Drag and drop media</p>
                         <p class="text-[13px] text-zinc-500 mt-1">or click to browse</p>
-                        <p class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-3 px-4 leading-relaxed">Images are automatically optimized. Max video size: 50MB.</p>
+                        <p class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-3 px-4 leading-relaxed">JPG, PNG, WebP, GIF, MP4, WebM, MOV or PDF, up to 50 MB. Images are optimized.</p>
                     </div>
 
                     <!-- Live Preview -->
                     <div id="media-preview-container" class="hidden absolute inset-0 bg-black flex items-center justify-center w-full h-full">
                         <img id="image-preview" class="hidden w-full h-full object-contain">
+                        <span id="attachment-preview" class="hidden text-white text-sm break-all p-4"></span>
                         <video id="video-preview" class="hidden w-full h-full" controls></video>
                         
                         <!-- Overlay for removing -->
@@ -147,21 +133,21 @@
             <!-- Right Side: Details Form -->
             <div class="md:w-1/2 p-6 flex flex-col">
                 <form id="post-form" method="POST" enctype="multipart/form-data" class="space-y-6 flex-1 flex flex-col">
-                    {% csrf_token %}
+                    {% csrf_token %}{% include 'common/form_field_metadata.html' %}{{ form.non_field_errors }}
                     
                     <div>
-                        <label class="block text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Post Title</label>
-                        <input type="text" name="{{ form.title.html_name }}" required
+                        <label for="id_title" class="block text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Post Title</label>
+                        <input type="text" name="{{ form.title.html_name }}" id="id_title" value="{{ form.title.value|default_if_none:'' }}" maxlength="255" required
                             class="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
                     </div>
 
                     <div>
-                        <label class="block text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Access Level</label>
+                        <label for="id_tier" class="block text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Who can read this?</label>
                         <div class="relative">
-                            <select name="{{ form.tier.html_name }}"
+                            <select name="{{ form.tier.html_name }}" id="id_tier"
                                 class="w-full appearance-none bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 py-2.5 pl-3 pr-10 focus:outline-none transition-shadow text-[14px] cursor-pointer">
                                 {% for choice in form.tier.field.choices %}
-                                    <option value="{{ choice.0 }}">{{ choice.1 }}</option>
+                                    <option value="{{ choice.0 }}" {% if choice.0|stringformat:'s' == form.tier.value|default_if_none:''|stringformat:'s' %}selected{% endif %}>{{ choice.1 }}</option>
                                 {% endfor %}
                             </select>
                             <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-zinc-500">
@@ -171,9 +157,9 @@
                     </div>
 
                     <div class="flex-1 flex flex-col">
-                        <label class="block text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Body Content</label>
-                        <textarea name="{{ form.body.html_name }}" required
-                            class="w-full flex-1 min-h-[150px] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none"></textarea>
+                        <label for="id_body" class="block text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 mb-1.5">Body Content</label>
+                        <textarea name="{{ form.body.html_name }}" id="id_body" required
+                            class="w-full flex-1 min-h-[150px] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none">{{ form.body.value|default_if_none:'' }}</textarea>
                     </div>
                     <div><label for="{{ form.public_teaser.id_for_label }}" class="block text-sm font-semibold mb-2">Public preview (optional)</label>{{ form.public_teaser }}<p class="text-sm text-zinc-500 mt-2">Everyone can read this preview. Keep member-only details in Content above.</p></div>
 
@@ -212,29 +198,12 @@
 </style>
 
 <script>
-    const modalBackdrop = document.getElementById('post-modal-backdrop');
-    const modal = document.getElementById('post-modal');
-    
     function openPostModal() {
-        modalBackdrop.classList.remove('hidden');
-        void modalBackdrop.offsetWidth; // reflow
-        modalBackdrop.classList.remove('opacity-0');
-        modal.classList.remove('scale-95', 'opacity-0');
-        document.body.style.overflow = 'hidden';
+        window.FamscribeDialogs.open(document.getElementById('post-modal-backdrop'));
     }
-
     function closePostModal() {
-        modalBackdrop.classList.add('opacity-0');
-        modal.classList.add('scale-95', 'opacity-0');
-        setTimeout(() => {
-            modalBackdrop.classList.add('hidden');
-            document.body.style.overflow = '';
-        }, 300);
+        window.FamscribeDialogs.close(document.getElementById('post-modal-backdrop'));
     }
-
-    modalBackdrop.addEventListener('click', (e) => {
-        if (e.target === modalBackdrop) closePostModal();
-    });
 
     // --- Drag and Drop & Preview Logic ---
     const dropzone = document.getElementById('dropzone');
@@ -243,10 +212,19 @@
     const mediaPreviewContainer = document.getElementById('media-preview-container');
     const imagePreview = document.getElementById('image-preview');
     const videoPreview = document.getElementById('video-preview');
+    const attachmentPreview = document.getElementById('attachment-preview');
+    let previewUrl;
     const removeFileBtn = document.getElementById('remove-file-btn');
 
     dropzone.addEventListener('click', () => {
         if (mediaPreviewContainer.classList.contains('hidden')) {
+            fileInput.click();
+        }
+    });
+
+    dropzone.addEventListener('keydown', (event) => {
+        if (event.target === dropzone && ['Enter', ' '].includes(event.key)) {
+            event.preventDefault();
             fileInput.click();
         }
     });
@@ -293,7 +271,10 @@
                 fileInput.files = dt.files;
             }
 
-            const objectUrl = URL.createObjectURL(file);
+            if (!window.FamscribeValidation.validateField(fileInput)) return;
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+            const objectUrl = previewUrl = URL.createObjectURL(file);
+            attachmentPreview.classList.add('hidden');
             
             uploadPrompt.classList.add('hidden');
             mediaPreviewContainer.classList.remove('hidden');
@@ -302,10 +283,15 @@
                 imagePreview.classList.add('hidden');
                 videoPreview.classList.remove('hidden');
                 videoPreview.src = objectUrl;
-            } else {
+            } else if (file.type.startsWith('image/')) {
                 videoPreview.classList.add('hidden');
                 imagePreview.classList.remove('hidden');
                 imagePreview.src = objectUrl;
+            } else {
+                imagePreview.classList.add('hidden');
+                videoPreview.classList.add('hidden');
+                attachmentPreview.classList.remove('hidden');
+                attachmentPreview.textContent = file.name;
             }
         }
     }
@@ -313,6 +299,8 @@
     removeFileBtn.addEventListener('click', (e) => {
         e.stopPropagation(); 
         fileInput.value = "";
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        fileInput.dispatchEvent(new Event('change', { bubbles: true }));
         uploadPrompt.classList.remove('hidden');
         mediaPreviewContainer.classList.add('hidden');
         imagePreview.src = "";

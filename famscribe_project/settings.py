@@ -14,6 +14,7 @@ import os
 import secrets
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -28,6 +29,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # ──────────────────────────────────────────────────────────────
 APP_ENV = os.environ.get('APP_ENV', 'development')
 IS_PRODUCTION = APP_ENV == 'production'
+MIN_PAID_PRICE_PAISE = 4900 if IS_PRODUCTION else 1000
 if not IS_PRODUCTION and os.environ.get('LOAD_DOTENV', 'True').lower() == 'true':
     load_dotenv(BASE_DIR / '.env')
 
@@ -111,6 +113,7 @@ MIDDLEWARE.extend(
         'django.middleware.common.CommonMiddleware',
         'django.middleware.csrf.CsrfViewMiddleware',
         'django.contrib.auth.middleware.AuthenticationMiddleware',
+        'apps.common.http.PrivateResponseMiddleware',
         'django.contrib.messages.middleware.MessageMiddleware',
         'django.middleware.clickjacking.XFrameOptionsMiddleware',
     ]
@@ -246,6 +249,7 @@ LOGOUT_REDIRECT_URL = '/'
 RAZORPAY_KEY_ID = os.environ.get('RAZORPAY_KEY_ID', '')
 RAZORPAY_KEY_SECRET = os.environ.get('RAZORPAY_KEY_SECRET', '')
 RAZORPAY_WEBHOOK_SECRET = os.environ.get('RAZORPAY_WEBHOOK_SECRET', '')
+RAZORPAY_ROUTE_ENABLED = os.environ.get('RAZORPAY_ROUTE_ENABLED', 'False').lower() == 'true'
 
 # ──────────────────────────────────────────────────────────────
 # STORAGE CONFIGURATION (LOCAL VS CLOUD)
@@ -253,6 +257,8 @@ RAZORPAY_WEBHOOK_SECRET = os.environ.get('RAZORPAY_WEBHOOK_SECRET', '')
 USE_CLOUD_STORAGE = os.environ.get('USE_CLOUD_STORAGE', 'False') == 'True'
 
 if USE_CLOUD_STORAGE:
+    from botocore.config import Config
+
     # We use django-storages and boto3 to connect to Cloudflare R2.
     AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID', '')
     AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY', '')
@@ -262,9 +268,27 @@ if USE_CLOUD_STORAGE:
     # https://<ACCOUNT_ID>.r2.cloudflarestorage.com
     AWS_S3_ENDPOINT_URL = os.environ.get('AWS_S3_ENDPOINT_URL', '')
 
+    required_r2_settings = (
+        'AWS_ACCESS_KEY_ID',
+        'AWS_SECRET_ACCESS_KEY',
+        'AWS_STORAGE_BUCKET_NAME',
+        'AWS_S3_ENDPOINT_URL',
+    )
+    missing_r2_settings = [
+        name for name in required_r2_settings if not os.environ.get(name, '').strip()
+    ]
+    if missing_r2_settings:
+        raise ImproperlyConfigured(f'Configure R2 settings: {", ".join(missing_r2_settings)}.')
+    try:
+        r2_endpoint = urlsplit(AWS_S3_ENDPOINT_URL)
+    except ValueError:
+        raise ImproperlyConfigured('AWS_S3_ENDPOINT_URL must be an HTTPS endpoint.') from None
+    if r2_endpoint.scheme != 'https' or not r2_endpoint.hostname:
+        raise ImproperlyConfigured('AWS_S3_ENDPOINT_URL must be an HTTPS endpoint.')
+
     # Mandatory for Cloudflare R2
     AWS_S3_REGION_NAME = 'auto'
-    AWS_S3_SIGNATURE_VERSION = 's3v4'
+    AWS_S3_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 
     # The R2 bucket is private. Application media routes enforce entitlement
     # and proxy the object; browsers never receive raw storage URLs.
@@ -274,9 +298,18 @@ if USE_CLOUD_STORAGE:
     STORAGES = {
         'default': {
             'BACKEND': 'apps.common.storage.PrivateS3Storage',
+            'OPTIONS': {
+                # R2 does not support every optional checksum sent by the AWS SDK.
+                'client_config': Config(
+                    signature_version='s3v4',
+                    s3={'addressing_style': 'path'},
+                    request_checksum_calculation='when_required',
+                    response_checksum_validation='when_required',
+                ),
+            },
         },
         'staticfiles': {
-            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+            'BACKEND': 'apps.common.storage.DevelopmentStaticFilesStorage',
         },
     }
 else:
@@ -286,7 +319,7 @@ else:
             'BACKEND': 'apps.common.storage.PrivateFileSystemStorage',
         },
         'staticfiles': {
-            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+            'BACKEND': 'apps.common.storage.DevelopmentStaticFilesStorage',
         },
     }
 
@@ -340,7 +373,37 @@ if IS_PRODUCTION:
     if not PUBLIC_BASE_URL.startswith('https://'):
         raise ImproperlyConfigured('PUBLIC_BASE_URL must use HTTPS in production.')
     STORAGES['staticfiles']['BACKEND'] = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
-if os.environ.get('DB_ENGINE') == 'postgresql':
+_database_url = os.environ.get('DATABASE_URL', '').strip()
+if _database_url:
+    from psycopg2 import ProgrammingError
+    from psycopg2.extensions import parse_dsn
+
+    try:
+        if not _database_url.startswith(('postgresql://', 'postgres://')):
+            raise ValueError
+        _connection = parse_dsn(_database_url)
+        if not all(_connection.get(key) for key in ('dbname', 'user', 'host')):
+            raise ValueError
+    except (ProgrammingError, ValueError):
+        raise ImproperlyConfigured('DATABASE_URL must be a PostgreSQL connection URL.') from None
+
+    _connection.setdefault('sslmode', 'require')
+    if _connection['sslmode'] not in ('require', 'verify-ca', 'verify-full'):
+        raise ImproperlyConfigured('DATABASE_URL must require TLS (sslmode=require or stronger).')
+    _connection.setdefault('connect_timeout', '5')
+    DATABASES['default'] = {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': _connection.pop('dbname'),
+        'USER': _connection.pop('user'),
+        'PASSWORD': _connection.pop('password', ''),
+        'HOST': _connection.pop('host'),
+        'PORT': _connection.pop('port', ''),
+        'CONN_MAX_AGE': 60,
+        'CONN_HEALTH_CHECKS': True,
+        'DISABLE_SERVER_SIDE_CURSORS': True,  # Compatible with Neon's transaction pooler.
+        'OPTIONS': _connection,
+    }
+elif os.environ.get('DB_ENGINE') == 'postgresql':
     DATABASES['default'] = {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': os.environ['DB_NAME'],

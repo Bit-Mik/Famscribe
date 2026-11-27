@@ -28,7 +28,17 @@ with tempfile.TemporaryDirectory(prefix='famscribe-migration-') as directory:
         money = before.execute(
             'SELECT id, reference_id, total_amount_paid, platform_fee_taken, creator_earnings FROM payments_transaction ORDER BY id'
         ).fetchall()
-    env = dict(os.environ, SQLITE_PATH=str(target))
+    # A hosted DATABASE_URL must never take precedence over the SQLite snapshot.
+    env = dict(
+        os.environ,
+        DJANGO_SETTINGS_MODULE='famscribe_project.settings',
+        APP_ENV='development',
+        LOAD_DOTENV='False',
+        DATABASE_URL='',
+        DB_ENGINE='',
+        SQLITE_PATH=str(target),
+        USE_CLOUD_STORAGE='False',
+    )
     subprocess.run(
         [sys.executable, 'manage.py', 'migrate', '--noinput'], cwd=root, env=env, check=True
     )

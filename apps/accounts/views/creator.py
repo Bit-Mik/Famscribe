@@ -63,7 +63,7 @@ def kyc_mock_submit_view(request):
     form = KycSubmissionForm(data, files, instance=request.creator)
     if form.is_valid():
         services.submit_kyc(request.creator, form)
-        messages.success(request, 'Documents submitted for manual identity review.')
+        messages.success(request, 'Documents submitted for review.')
         return redirect('analytics:payouts')
     return render(request, 'accounts/identity_verification.html', {'form': form}, status=400)
 

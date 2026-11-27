@@ -64,7 +64,8 @@ On Linux, Playwright may request additional system libraries (`npx playwright in
 Use a quiet maintenance window: stop application writers while snapshotting database and uploads so they represent one logical point in time. SQLite is copied through its backup API, never by copying an open database file. Both private and legacy upload directories are included. Archives contain a checksum/size manifest and use private permissions; store an encrypted copy off this disk as part of operational backup policy.
 
 ```bash
-.venv/bin/python manage.py backup_local --output backups/famscribe-new-snapshot.tar.gz
+APP_ENV=development LOAD_DOTENV=False DATABASE_URL= DB_ENGINE= USE_CLOUD_STORAGE=False \
+  .venv/bin/python manage.py backup_local --output backups/famscribe-new-snapshot.tar.gz
 .venv/bin/python manage.py restore_local --archive backups/famscribe-new-snapshot.tar.gz --destination .local/new-recovery
 ```
 
@@ -76,11 +77,15 @@ Buyer identity comes from a consumed email verification token, never a submitted
 
 Uploads are stored in `private_media/`, with existing `media/` retained as a read-only legacy source. `/media/...` authorizes each file through its database owner and entitlement. KYC files are available only to their creator or authorized staff. Protected responses use private/no-store caching and attachment delivery where appropriate. Keep an R2 bucket private and disable public bucket URLs/custom domains. Do not configure Nginx/CDN/static servers to serve either upload directory directly. Public profile images and listing covers are authorized by the same application endpoint.
 
-Validate new upload size, extension and image/PDF/archive/video signatures. Images are compressed to WebP; posts receive a watermark. Existing uploads are preserved instead of rewritten. Archive tiers/products to retain posts and purchases. Closing a creator account disables sign-in and public listing while retaining financial records and purchased files.
+Validate new upload size, extension and image/PDF/archive/video/audio signatures. Product creation and editing support drag-and-drop with field-level browser checks before saving; server checks remain authoritative. Digital product originals are preserved, including PNG, SVG, PDF, ZIP, MP4 and WAV. The product file limit is 100 MiB. Public covers and sneak-peek images accept JPG, PNG, WebP or GIF up to 10 MiB and are compressed to WebP; posts receive a watermark. SVG product files are parsed without entity/DTD expansion and delivered as protected attachments. Headers are format checks, not full media decoding or malware scanning. Existing uploads are preserved instead of rewritten. Archive tiers/products to retain posts and purchases. Closing a creator account disables sign-in and public listing while retaining financial records and purchased files.
+
+The minimum paid price is ₹10 in development and ₹49 when `APP_ENV=production`; 0 remains free. `MIN_PAID_PRICE_PAISE` supplies the form, checkout and browser rules. Migration `products.0006` lowers the database floor to ₹10 without changing listing data, while production validation and checkout retain ₹49. Apply migrations before restarting an existing preview; production regression tests retain the ₹49 rule and separately exercise development pricing.
 
 ## Payment lifecycle
 
-Paid checkout requires verified creator KYC and a verified buyer session. Orders contain no automatic Route transfers. Browser signatures are verified, and provider capture/order/amount/currency are checked. Access and earnings depend on captured payment state; fund transfers must also be reconciled before funds become withdrawable. Commission is a fixed 15% using integer paise. Archived purchased files remain downloadable. Any membership refund ends access for that purchase; renewal periods are recomputed from capture dates. Ending membership access ends all remaining periods for that tier without requesting a refund.
+Paid checkout requires verified creator KYC and a signed-in buyer; buyers do not need KYC or bank details. Orders contain no automatic Route transfers. Browser signatures are verified, and provider capture/order/amount/currency are checked. Standard gateway capture works without Route activation; Route accounts must enable `RAZORPAY_ROUTE_ENABLED` to reconcile transfers. Recorded transfer deductions remain intact when Route is disabled. Test purchases unlock test access but never become payout earnings. Commission is a fixed 15% using integer paise. Archived purchased files remain downloadable. Any membership refund ends access for that purchase; renewal periods are recomputed from capture dates. Ending membership access ends all remaining periods for that tier without requesting a refund.
+
+See [Razorpay setup](docs/setup/RAZORPAY.md) for the opt-in local test checkout, capture settings, webhook registration and acceptance checks.
 
 Both webhook URLs use the same signed, idempotent handler. Subscribe the payment account to `payment.captured`, `payment.failed`, `refund.processed`, `payment.refunded`, supported `payment.dispute.*`, `transfer.processed` and `transfer.reversed`; subscribe RazorpayX to `fund_account.validation.completed` and supported `payout.*` events. Set the correct webhook secrets separately. Send subscriptions to `/payments/webhook/razorpay/`; the previous accounts URL remains compatible. Capture/refund/transfer handling can read provider state and returns retryable errors if it cannot verify it.
 
@@ -158,6 +163,32 @@ For a native deployment:
 ```
 
 Run these with the production environment. Provision SMTP, private storage, provider accounts and webhook endpoints, then complete sandbox checkout/refund/dispute/verification/payout acceptance checks before enabling live payments. Reconciliation commands require an operator/job runner; no scheduled jobs or live money movement were created as part of this repair.
+
+### Neon PostgreSQL
+
+Set the hosted Django process’s `DATABASE_URL` to the pooled TLS URL for `famscribe_app`. This role can read and write app data, use sequences, and read migration history. It cannot create schema objects or write migration history. Preserve the TLS and channel-binding query options. `DATABASE_URL` takes precedence over the individual `DB_*` settings.
+
+Keep the direct owner URL (`DATABASE_URL_UNPOOLED` locally) in the release job’s secrets. For `manage.py migrate`, set the release process’s `DATABASE_URL` to that direct owner URL. The same owner applies future migrations so grants on new tables and sequences are inherited. Keep the runtime URL in the web service’s secrets. Check `/health/ready/` and the homepage after each release.
+
+The local `.env` holds both URLs. Use `neon deploy --no-env-pull` for future policy applies so the CLI preserves the restricted runtime URL. The isolated demo and regression settings use their own databases.
+
+Neon currently retains six hours of recovery history for this project. A point-in-time restore on a disposable branch recovered a deleted test row and preserved all 60 Django migrations. During a recovery, restore to an isolated branch first and verify app readiness and record counts before switching traffic. Recovery beyond the configured window requires a separate backup.
+
+### Cloudflare R2
+
+Set these in the hosted app’s environment when configuring the private bucket.
+
+```dotenv
+USE_CLOUD_STORAGE=True
+AWS_STORAGE_BUCKET_NAME=famscribe-private
+AWS_S3_ENDPOINT_URL=https://ACCOUNT_ID.r2.cloudflarestorage.com
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+```
+
+Create a private R2 bucket with public access disabled. Use an R2 Object Read & Write token scoped to that bucket and set its S3 Access Key ID and Secret Access Key above. `AWS_S3_ENDPOINT_URL` is the account's S3 endpoint. Django still authorizes and serves uploads through `/media/`.
+
+Start with a separate Neon branch and R2 bucket. Apply migrations there, check `/health/ready/`, and upload and download a disposable private file through the app. Confirm that a session without access gets a 404. For an existing installation, migrate the database and copy `private_media/` and any referenced legacy `media/` files to the bucket under their existing object keys before switching the app. Compare record counts and file checksums on staging and verify existing protected downloads. A fresh Django migration creates the schema only.
 
 ## Creator access and next phase updates (15 November 2026)
 

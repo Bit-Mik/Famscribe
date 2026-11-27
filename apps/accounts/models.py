@@ -267,6 +267,9 @@ class BuyerIdentity(models.Model):
     email = models.EmailField(unique=True)
     verified_at = models.DateTimeField(null=True)
 
+    def __str__(self):
+        return self.email
+
 
 class MagicLink(models.Model):
     token_digest = models.CharField(max_length=64, unique=True)

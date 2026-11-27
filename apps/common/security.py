@@ -4,12 +4,14 @@ from contextlib import contextmanager
 from datetime import timedelta
 from functools import wraps
 
+from django.contrib.auth import SESSION_KEY
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import F
 from django.http import HttpResponseForbidden
+from django.shortcuts import redirect
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -28,6 +30,10 @@ def normalize_email(value):
 
 def buyer_email(request):
     """An email-only legacy session never establishes buyer identity."""
+    # Django's lazy auth can flush a recovered session; resolve it before trusting identity data.
+    if request.session.get(SESSION_KEY) and not request.user.is_authenticated:
+        request._verified_buyer_email = None
+        return None
     if not hasattr(request, '_verified_buyer_email'):
         from apps.accounts.models import BuyerIdentity
 
@@ -50,6 +56,12 @@ def creator_required(view):
     def wrapped(request, *args, **kwargs):
         creator = getattr(request.user, 'creator_profile', None)
         if creator is None or not request.user.is_active:
+            if (
+                request.method in {'GET', 'HEAD'}
+                and request.user.is_active
+                and request.user.is_staff
+            ):
+                return redirect('admin:index')
             return HttpResponseForbidden('A creator account is required.')
         request.creator = creator
         if (

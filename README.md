@@ -4,6 +4,7 @@ One account to discover creators, buy content, manage memberships and publish yo
 
 ## Start here
 
+- [Launch readiness: database, banking, staging and domain](docs/plans/LAUNCH_READINESS_PLAN.md)
 - [Development and verification](DOCUMENTATION.md)
 - [Code structure and engineering rules](docs/ARCHITECTURE.md)
 - [Authentication and Auth0 setup](docs/setup/AUTHENTICATION.md)

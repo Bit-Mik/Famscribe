@@ -1,17 +1,17 @@
-{% extends "dashboard_base.html" %}
+{% extends "dashboard_base.html" %}{% load static %}
 
 {% block title %}KYC Verification — Famscribe Dashboard{% endblock %}
 {% block layout_mode %}{% endblock %}
 {% block dashboard_sidebar %}{% endblock %}
 
 {% block content %}
-{% if form.errors %}<div class="p-4 mb-4 border rounded-lg" role="alert">{{ form.errors }}</div>{% endif %}
+{% if form.non_field_errors %}<div class="p-4 mb-4 border rounded-lg" role="alert">{{ form.non_field_errors }}</div>{% endif %}
 <div class="max-w-2xl mx-auto space-y-8">
     {% if request.creator.kyc_review_reason %}<p class="border border-zinc-200 dark:border-zinc-800 rounded-xl p-4">Message from our team: {{ request.creator.kyc_review_reason }}</p>{% endif %}
     
     <div>
         <h1 class="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Identity Verification (KYC)</h1>
-        <p class="text-[14px] text-zinc-500 dark:text-zinc-400 mt-1">Submit an identity document for manual review. Bank verification is completed separately.</p>
+        <p class="text-[14px] text-zinc-500 dark:text-zinc-400 mt-1">Submit an identity document for review. Bank verification is completed separately.</p>
     </div>
 
     <div class="p-6 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm space-y-6">
@@ -21,38 +21,48 @@
             <p>Indian regulations require identity and PAN verification before creator payout settlements can be credited to your bank account.</p>
         </div>
 
-        <form method="POST" action="{% url 'accounts:kyc_mock_submit' %}" enctype="multipart/form-data" class="space-y-5">
+        <form method="POST" action="{% url 'accounts:kyc_mock_submit' %}" enctype="multipart/form-data" class="space-y-5" data-validation-form novalidate>
             {% csrf_token %}
 
-            <div>
+            <div data-field-state>
                 <label for="kyc-document-type" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
                     Document Type
                 </label>
-                <div class="relative">
-                <select id="kyc-document-type" data-custom-arrow name="id_type" required class="dashboard-field appearance-none pr-12 rounded-xl cursor-pointer">
+                <div class="relative field-control field-control-select">
+                <select id="kyc-document-type" data-custom-arrow name="id_type" required data-validation-control data-required-message="Choose a document type." aria-describedby="kyc-document-type-error" aria-invalid="{% if form.kyc_id_type.errors %}true{% else %}false{% endif %}" class="dashboard-field appearance-none pr-12 rounded-xl cursor-pointer">
                     <option value="pan" {% if form.kyc_id_type.value == 'pan' or not form.kyc_id_type.value %}selected{% endif %}>PAN Card (Permanent Account Number)</option>
                     <option value="aadhaar" {% if form.kyc_id_type.value == 'aadhaar' %}selected{% endif %}>Aadhaar Card</option>
                     <option value="passport" {% if form.kyc_id_type.value == 'passport' %}selected{% endif %}>Passport</option>
                 </select>
                 <span data-select-arrow class="pointer-events-none absolute inset-y-0 right-4 flex items-center text-zinc-500"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg></span>
+                {% include 'common/field_warning.html' with invalid=form.kyc_id_type.errors %}
                 </div>
+                <p id="kyc-document-type-error" data-field-error aria-live="polite" class="mt-1.5 text-xs text-red-600 dark:text-red-400">{% for error in form.kyc_id_type.errors %}{{ error }} {% endfor %}</p>
             </div>
 
-            <div>
+            <div data-field-state>
                 <label for="kyc-document-number" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
                     ID / Document Number
                 </label>
-                <input id="kyc-document-number" type="text" name="id_number" required value="{{ form.kyc_id_number.value|default:'' }}" placeholder="e.g. ABCDE1234F"
+                <div class="relative field-control">
+                <input id="kyc-document-number" type="text" name="id_number" required minlength="6" maxlength="30" data-validation-control data-required-message="Enter your document number." data-invalid-message="Enter a document number with 6 to 30 characters." aria-describedby="kyc-document-number-error" aria-invalid="{% if form.kyc_id_number.errors %}true{% else %}false{% endif %}" value="{{ form.kyc_id_number.value|default:'' }}" placeholder="e.g. ABCDE1234F"
                        class="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-[14px] font-mono text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-100">
+                {% include 'common/field_warning.html' with invalid=form.kyc_id_number.errors %}
+                </div>
+                <p id="kyc-document-number-error" data-field-error aria-live="polite" class="mt-1.5 text-xs text-red-600 dark:text-red-400">{% for error in form.kyc_id_number.errors %}{{ error }} {% endfor %}</p>
             </div>
 
-            <div>
+            <div data-field-state>
                 <label for="kyc-document-file" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">
                     Upload Document Image or PDF
                 </label>
-                <input id="kyc-document-file" type="file" name="id_document" accept="image/*,.pdf" required
+                <div class="relative field-control">
+                <input id="kyc-document-file" type="file" name="id_document" accept="image/*,.pdf" required data-validation-control data-required-message="Upload your document." aria-describedby="kyc-document-file-help kyc-document-file-error" aria-invalid="{% if form.kyc_id_document.errors %}true{% else %}false{% endif %}"
                        class="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl text-[13px] text-zinc-600 dark:text-zinc-400 file:mr-4 file:py-1.5 file:px-3.5 file:rounded-lg file:border-0 file:text-[12px] file:font-semibold file:bg-zinc-900 file:text-white dark:file:bg-zinc-100 dark:file:text-zinc-900 hover:file:opacity-90 cursor-pointer">
-                <p class="text-[11px] text-zinc-400 mt-1.5">Max size 10MB. Clear photo or scan of original document.</p>
+                {% include 'common/field_warning.html' with invalid=form.kyc_id_document.errors %}
+                </div>
+                <p id="kyc-document-file-error" data-field-error aria-live="polite" class="mt-1.5 text-xs text-red-600 dark:text-red-400">{% for error in form.kyc_id_document.errors %}{{ error }} {% endfor %}</p>
+                <p id="kyc-document-file-help" class="text-[11px] text-zinc-400 mt-1.5">Max size 10MB. Clear photo or scan of original document.</p>
             </div>
 
             <div class="pt-2 flex items-center justify-between gap-4">
@@ -69,4 +79,3 @@
 
 </div>
 {% endblock %}
-

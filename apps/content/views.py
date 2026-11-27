@@ -12,7 +12,11 @@ from apps.content.services import save_post
 
 @creator_required
 def post_dashboard_view(request):
-    form = PostForm(request.POST or None, request.FILES or None, creator=request.creator)
+    form = PostForm(
+        request.POST if request.method == 'POST' else None,
+        request.FILES or None,
+        creator=request.creator,
+    )
     if request.method == 'POST' and form.is_valid():
         try:
             save_post(request.creator, **form.cleaned_data)
@@ -32,7 +36,10 @@ def post_dashboard_view(request):
 def post_edit_view(request, post_id):
     post = get_object_or_404(Post, pk=post_id, creator=request.creator)
     form = PostForm(
-        request.POST or None, request.FILES or None, instance=post, creator=request.creator
+        request.POST if request.method == 'POST' else None,
+        request.FILES or None,
+        instance=post,
+        creator=request.creator,
     )
     if request.method == 'POST' and form.is_valid():
         try:

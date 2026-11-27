@@ -108,6 +108,7 @@ class Transaction(models.Model):
     gateway_payment_id = models.CharField(max_length=100, blank=True, default='')
     captured_at = models.DateTimeField(null=True, blank=True)
     funds_reconciled = models.BooleanField(default=False, editable=False)
+    is_test_payment = models.BooleanField(default=False, editable=False)
     refunded_amount = models.PositiveIntegerField(default=0)
     transferred_amount = models.PositiveIntegerField(default=0)
     item_title = models.CharField(max_length=255, blank=True)

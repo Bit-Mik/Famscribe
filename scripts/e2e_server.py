@@ -48,8 +48,9 @@ def serve():
         from django.conf import settings
         from django.contrib.auth.models import User
         from django.core.management import call_command
+        from django.utils import timezone
 
-        from apps.accounts.models import Creator
+        from apps.accounts.models import BankAccount, Creator
         from apps.common.demo import seed_demo
         from apps.content.models import Post
         from apps.payments.gateway import GatewayUnavailable, RazorpayGateway
@@ -77,9 +78,12 @@ def serve():
             'username': 'browser-bank-operator',
             'password': 'Browser review operator 2026!',
         }
-        User.objects.create_superuser(email='bank-operator@example.test', **operator_credentials)
+        operator_user = User.objects.create_superuser(
+            email='bank-operator@example.test', **operator_credentials
+        )
         bank_creators = {}
         review_creators = {}
+        setup_creators = {}
         for device in ('desktop', 'mobile'):
             login = {'username': f'bank-review-{device}', 'password': 'Browser bank creator 2026!'}
             user = User.objects.create_user(email=f'bank-{device}@example.test', **login)
@@ -102,6 +106,34 @@ def serve():
                 kyc_id_document='sample/identity.pdf',
             )
             review_creators[device] = review_login
+            setup_creators[device] = {}
+            for state in ('ready', 'check_pending'):
+                setup_login = {
+                    'username': f'setup-{state}-{device}',
+                    'password': 'Browser setup creator 2026!',
+                }
+                setup_user = User.objects.create_user(
+                    email=f'setup-{state}-{device}@example.test', **setup_login
+                )
+                setup_creator = Creator.objects.create(
+                    user=setup_user,
+                    slug=setup_login['username'],
+                    bio='Disposable creator setup fixture.',
+                    kyc_status=Creator.KycStatus.VERIFIED,
+                )
+                # Bank approvals and provider identities exist only in this test database.
+                BankAccount.objects.create(
+                    creator=setup_creator,
+                    account_holder_name='BROWSER SETUP CREATOR',
+                    account_number='12345678901',
+                    ifsc_code='HDFC0000001',
+                    review_status=BankAccount.ReviewStatus.APPROVED,
+                    reviewed_at=timezone.now(),
+                    reviewed_by=operator_user,
+                    is_verified=state == 'ready',
+                    fund_account_id=f'fa_browser_{device}' if state == 'ready' else '',
+                )
+                setup_creators[device][state] = setup_login
         products = {
             p.title: {'id': p.pk, 'file': p.digital_file.name} for p in DigitalProduct.objects.all()
         }
@@ -112,6 +144,7 @@ def serve():
             'bank_operator': operator_credentials,
             'bank_creators': bank_creators,
             'review_creators': review_creators,
+            'setup_creators': setup_creators,
             'products': products,
             'tiers': {t.title: t.pk for t in MembershipTier.objects.all()},
             'posts': {p.title: p.pk for p in Post.objects.all()},

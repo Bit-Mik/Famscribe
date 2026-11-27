@@ -1,4 +1,5 @@
-<section class="mb-8 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6" aria-labelledby="setup-heading">
+{% if setup.complete < setup.total %}
+<section data-creator-setup class="mb-8 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6" aria-labelledby="setup-heading">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <h2 id="setup-heading" class="text-lg font-bold">Set up your creator page</h2>
@@ -12,10 +13,11 @@
         <li class="flex flex-wrap items-center justify-between gap-3 py-3">
             <div class="flex items-start gap-3">
                 <span class="mt-0.5 text-sm font-bold {% if step.done %}text-emerald-600 dark:text-emerald-400{% else %}text-zinc-400{% endif %}">{% if step.done %}<span class="sr-only">Complete: </span>✓{% else %}{{ forloop.counter }}.{% endif %}</span>
-                <div><h3 class="text-sm font-semibold">{{ step.title }}</h3><p class="mt-1 text-xs text-zinc-500">{{ step.status }}</p></div>
+                <div><h3 class="text-sm font-semibold">{{ step.title }}</h3><p class="mt-1 text-xs text-zinc-500">{{ step.status }}</p>{% if not step.done and step.note %}<p class="mt-2 text-xs text-zinc-500 max-w-xl">{{ step.note }}</p>{% endif %}</div>
             </div>
-            {% if not step.done %}{% if step.open_bank %}<button type="button" data-open-bank class="text-sm underline">{{ step.action }}</button>{% else %}<a class="text-sm underline" href="{{ step.url }}">{{ step.action }}</a>{% endif %}{% endif %}
+            {% if not step.done %}{% if step.open_bank %}{% if step.needs_details %}<button type="button" data-open-bank class="text-sm underline">{{ step.action }}</button>{% endif %}{% else %}<a class="text-sm underline" href="{{ step.url }}">{{ step.action }}</a>{% endif %}{% endif %}
         </li>
         {% endfor %}
     </ol>
 </section>
+{% endif %}

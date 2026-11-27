@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="24 14 88 104" role="img" aria-labelledby="mark-title mark-description">
+  <style>.mark{fill:#18181b}.fold{fill:#71717a}@media(prefers-color-scheme:dark){.mark{fill:#fafafa}.fold{fill:#a1a1aa}}</style>
+  <title id="mark-title">famscribe lowercase f</title>
+  <desc id="mark-description">A lowercase f formed from folded paper, with angled page corners and a bookmark tail.</desc>
+  <path d="M49 112V79H30L40 60H49V54C49 32 62 19 83 19H108L98 38H84C73 38 68 44 68 55V60H100L90 79H68V112L58.5 102Z" fill="#18181b" class="mark" />
+  <path d="M88 19H108L98 38Z" fill="#71717a" class="fold" />
+  <path d="M80 60H100L90 79Z" fill="#71717a" class="fold" />
+</svg>

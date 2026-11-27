@@ -17,7 +17,7 @@ from apps.products.models import DigitalProduct, MembershipTier
 def can_download_product(request, product):
     if owns_creator(request, product.creator_id):
         return True
-    if product.price_in_paise == 0 and product.is_active and product.creator.user.is_active:
+    if product.price_in_paise == 0 and product.is_active and product.creator.is_available:
         return True
     email = buyer_email(request)
     return bool(
@@ -38,20 +38,26 @@ def media_view(request, name):
     public = False
     allowed = False
     force_download = False
-    if (
-        Creator.objects.filter(user__is_active=True)
+    profile = (
+        Creator.objects.select_related('user')
         .filter(Q(profile_picture=name) | Q(banner_image=name))
-        .exists()
-    ):
-        public = allowed = True
-    elif MembershipTier.objects.filter(
-        cover_image=name, creator__user__is_active=True, is_active=True
-    ).exists():
-        public = allowed = True
-    elif DigitalProduct.objects.filter(
-        cover_image=name, creator__user__is_active=True, is_active=True
-    ).exists():
-        public = allowed = True
+        .first()
+    )
+    tier_cover = (
+        MembershipTier.objects.select_related('creator__user').filter(cover_image=name).first()
+    )
+    product_cover = (
+        DigitalProduct.objects.select_related('creator__user').filter(cover_image=name).first()
+    )
+    if profile:
+        public = profile.is_available
+        allowed = public or owns_creator(request, profile.pk)
+    elif tier_cover:
+        public = tier_cover.is_active and tier_cover.creator.is_available
+        allowed = public or owns_creator(request, tier_cover.creator_id)
+    elif product_cover:
+        public = product_cover.is_active and product_cover.creator.is_available
+        allowed = public or owns_creator(request, product_cover.creator_id)
     else:
         product = (
             DigitalProduct.objects.select_related('creator__user')
@@ -69,10 +75,7 @@ def media_view(request, name):
                 allowed = owns_creator(request, post.creator_id) or can_buyer_view_post(
                     buyer_email(request), post
                 )
-                public = post.tier_id is None and post.creator.user.is_active
-                allowed = allowed and (
-                    post.creator.user.is_active or buyer_email(request) is not None
-                )
+                public = post.tier_id is None and post.creator.is_available
             else:
                 creator = Creator.objects.filter(kyc_id_document=name).first()
                 if creator:

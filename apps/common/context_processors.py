@@ -19,8 +19,8 @@ def identity(request):
         'content:post_edit': 'Posts / Edit post',
         'products:tier_list': 'Memberships',
         'products:membership_edit': 'Memberships / Edit membership',
-        'products:product_list': 'Downloads',
-        'products:product_edit': 'Downloads / Edit download',
+        'products:product_list': 'Digital products',
+        'products:product_edit': 'Digital products / Edit product',
         'chat:inbox': 'Inbox',
         'chat:inbox_thread': 'Inbox / Conversation',
         'accounts:buyer_settings': 'My library',
@@ -66,10 +66,15 @@ def identity(request):
         'google_signin_enabled': enabled() and not auth0_enabled(),
         'auth0_signin_enabled': auth0_enabled(),
         'wallet_enabled': settings.WALLET_ENABLED,
+        'minimum_paid_price': settings.MIN_PAID_PRICE_PAISE // 100,
+        'razorpay_test_checkout': settings.RAZORPAY_KEY_ID.startswith('rzp_test_'),
         'operations': operations,
         'account_view': view,
         'navigation_creator': creator,
         'can_use_creator_view': bool(creator),
+        'can_start_creating': bool(email or request.user.is_authenticated)
+        and not creator
+        and not getattr(request.user, 'creator_profile', None),
         'account_email': email if view == 'member' and email else creator.email if creator else '',
         'dashboard_page_label': pages.get(
             getattr(match, 'view_name', ''),

@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from apps.accounts.models import BuyerIdentity
 from apps.common.security import creator_write_lock, normalize_email
-from apps.payments.gateway import GatewayUnavailable, RazorpayGateway
+from apps.payments.gateway import GatewayUnavailable, RazorpayGateway, is_test_mode
 from apps.payments.models import (
     MembershipPeriod,
     Transaction,
@@ -106,6 +106,8 @@ def start_topup(email, amount, request_key, demo=False):
         raise ValidationError('Sample funds are available only in the local demo.')
     if wallet.is_demo and not demo:
         raise ValidationError('Use sample funds in this demo.')
+    if not demo and is_test_mode():
+        raise ValidationError('Test payments cannot fund a real wallet. Use the local demo wallet.')
     with wallet_lock(wallet) as locked:
         topup = WalletTopUp.objects.filter(wallet=locked, request_key=key).first()
         if topup:
@@ -140,6 +142,8 @@ def start_topup(email, amount, request_key, demo=False):
 def reconcile_topup(topup, payment=None, disputed=None):
     if topup.wallet.is_demo or not topup.order_id:
         raise ValidationError('This funding request has no provider order.')
+    if is_test_mode():
+        raise ValidationError('Test payments cannot credit a real wallet.')
     if payment is None:
         if topup.payment_id:
             payment = RazorpayGateway().fetch_payment(topup.payment_id)
@@ -333,16 +337,42 @@ def refund_purchase(txn, cumulative_amount):
             )
 
 
+def cancel_subscription(email, tier, *, end_access=False):
+    email = normalize_email(email)
+    current_wallet = wallet_for(email)
+    with wallet_lock(current_wallet) as locked, creator_write_lock(tier.creator_id):
+        now = timezone.now()
+        if end_access:
+            MembershipPeriod.objects.filter(
+                tier=tier, buyer_email=email, revoked_at__isnull=True
+            ).update(revoked_at=now)
+        cancelled = {
+            'enabled': False,
+            'message': 'Auto-renew is off because membership access was ended.'
+            if end_access
+            else 'Auto-renew is off.',
+            'consent_at': now,
+        }
+        # Retain withdrawal even before capture creates the first subscription.
+        WalletSubscription.objects.update_or_create(
+            wallet=locked,
+            tier=tier,
+            defaults=cancelled,
+            create_defaults={
+                **cancelled,
+                'authorised_price_paise': tier.price_in_paise,
+                'next_due_at': now,
+            },
+        )
+
+
 def set_subscription(email, tier, enabled, approved_price=None, *, consent_at=None):
+    if not enabled:
+        return cancel_subscription(email, tier)
     require_wallet()
     wallet = wallet_for(email)
     with wallet_lock(wallet) as locked, creator_write_lock(tier.creator_id):
         tier.refresh_from_db()
-        if not enabled:
-            WalletSubscription.objects.filter(wallet=locked, tier=tier).update(
-                enabled=False, message='Auto-renew is off.', consent_at=timezone.now()
-            )
-            return
         period = (
             MembershipPeriod.objects.filter(
                 buyer_email=email,

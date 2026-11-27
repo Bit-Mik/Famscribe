@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.utils.text import slugify
 
 from apps.accounts.models import BankAccount, Creator
@@ -34,7 +35,11 @@ class CreatorSettingsForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields['slug'].label = 'Your page address'
         self.fields['chat_price_in_inr'].widget.attrs.update(
-            {'class': 'dashboard-field', 'inputmode': 'decimal'}
+            {
+                'class': 'dashboard-field',
+                'inputmode': 'decimal',
+                'data-min-paid-price': settings.MIN_PAID_PRICE_PAISE // 100,
+            }
         )
         if self.instance and self.instance.user:
             self.fields['chat_price_in_inr'].initial = self.instance.chat_price_in_paise / 100
@@ -105,12 +110,38 @@ class BankAccountForm(forms.ModelForm):
         self.fields['ifsc_code'].label = 'IFSC code'
         for field in self.fields.values():
             field.widget.attrs['class'] = 'dashboard-field'
-        self.fields['account_number'].widget.attrs.update(inputmode='numeric', autocomplete='off')
+        self.fields['account_number'].widget.attrs.update(
+            {
+                'inputmode': 'numeric',
+                'autocomplete': 'off',
+                'data-digits-only': '',
+                'pattern': '[0-9]{9,18}',
+                'minlength': '9',
+                'maxlength': '18',
+            }
+        )
         self.fields['ifsc_code'].widget.attrs.update(autocomplete='off')
+        self.fields['account_type'].choices = [
+            (value, label.upper()) for value, label in self.fields['account_type'].choices
+        ]
+        for name in ('account_holder_name', 'bank_name', 'branch_name', 'ifsc_code'):
+            self.fields[name].widget.attrs['class'] += ' uppercase'
+            self.fields[name].widget.attrs.update(
+                {'data-uppercase': '', 'autocapitalize': 'characters', 'spellcheck': 'false'}
+            )
+
+    def clean(self):
+        cleaned = super().clean()
+        for name in ('account_holder_name', 'bank_name', 'branch_name'):
+            if name in cleaned:
+                cleaned[name] = cleaned[name].strip().upper()
+        return cleaned
 
     def clean_account_number(self):
+        import re
+
         number = self.cleaned_data['account_number'].strip()
-        if not number.isdigit() or not 9 <= len(number) <= 18:
+        if not re.fullmatch(r'[0-9]{9,18}', number):
             raise forms.ValidationError('Enter a valid bank account number.')
         return number
 

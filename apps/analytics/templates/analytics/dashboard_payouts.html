@@ -133,8 +133,8 @@
                 <div class="flex items-center justify-between mb-4">
                     <h2 class="text-[15px] font-bold tracking-tight text-zinc-900 dark:text-zinc-100">Disbursement Account</h2>
                     {% if bank_account %}
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full {% if bank_account.is_payout_ready %}bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20{% else %}bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/20{% endif %} text-[11px] font-bold uppercase border">
-                        {% if bank_account.is_payout_ready %}Ready{% else %}{{ bank_account.get_review_status_display }}{% endif %}
+                    <span data-bank-status class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full {% if bank_status.ready %}bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20{% else %}bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/20{% endif %} text-[11px] font-bold uppercase border">
+                        {{ bank_status.label }}
                     </span>
                     {% else %}
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-bold uppercase border border-amber-200 dark:border-amber-500/20">
@@ -145,20 +145,19 @@
 
                 {% if bank_account %}
                 <div data-bank-review-state class="rounded-xl border border-zinc-200 dark:border-zinc-800 p-4 mb-4 space-y-2">
-                <h3 class="font-semibold text-sm">{% if bank_account.review_status == 'pending' %}Awaiting our review{% elif bank_account.review_status == 'rejected' %}Bank details need changes{% else %}Bank details approved{% endif %}</h3>
-                <p class="text-sm text-zinc-500">{% if bank_account.review_status == 'pending' %}We’ll review your bank details before allowing payouts. Check this page for an update.{% elif bank_account.review_status == 'rejected' %}Please read our message below and submit corrected details.{% elif bank_account.is_verified %}Your bank check is complete.{% else %}Our review is complete. The separate bank check must finish before payouts can be requested.{% endif %}</p>
+                <h3 class="font-semibold text-sm">{{ bank_status.heading }}</h3>
+                <p class="text-sm text-zinc-500">{{ bank_status.description }}</p>
                 {% if bank_account.review_reason %}<p class="text-sm whitespace-pre-wrap"><strong>Message from our team:</strong> {{ bank_account.review_reason }}</p>{% endif %}
-                {% if bank_account.verification_error and bank_account.review_status == 'approved' %}<p class="text-sm text-amber-700 dark:text-amber-400">The bank check needs attention. Our team can review it; your saved details remain unchanged.</p>{% endif %}
                 </div>
                 <div class="p-4 bg-zinc-50 dark:bg-zinc-900/60 rounded-xl border border-zinc-200 dark:border-zinc-800 space-y-2">
                     <p class="text-[12px] font-semibold text-zinc-400 uppercase tracking-wider">Account Holder</p>
-                    <p class="text-[14px] font-bold text-zinc-900 dark:text-zinc-100">{{ bank_account.account_holder_name }}</p>
+                    <p class="text-[14px] font-bold text-zinc-900 dark:text-zinc-100">{{ bank_account.account_holder_name|upper }}</p>
                     
                     <p class="text-[12px] font-semibold text-zinc-400 uppercase tracking-wider pt-2">Account Number</p>
                     <p class="text-[14px] font-mono font-medium text-zinc-800 dark:text-zinc-200">•••• •••• {{ bank_account.account_number|slice:"-4:" }}</p>
 
                     <p class="text-[12px] font-semibold text-zinc-400 uppercase tracking-wider pt-2">IFSC Code</p>
-                    <p class="text-[14px] font-mono text-zinc-600 dark:text-zinc-400">{{ bank_account.ifsc_code }}</p>
+                    <p class="text-[14px] font-mono text-zinc-600 dark:text-zinc-400">{{ bank_account.ifsc_code|upper }}</p>
                 </div>
                 {% else %}
                 <div class="p-5 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/40 rounded-xl space-y-2">

@@ -1,5 +1,7 @@
 # Famscribe next phase: memberships for artists and content creators
 
+**Current priority — 19 November 2026:** complete the database audit/migration rehearsal and banking workflow before public launch. The owner has purchased famscribe.in through GoDaddy and has not selected hosting. Follow [LAUNCH_READINESS_PLAN.md](LAUNCH_READINESS_PLAN.md) for the current delivery order and acceptance gates; this document retains the earlier product backlog.
+
 Prepared 15 November 2026 from the current routes, models, templates, services, and Phase 2 progress notes.
 
 Implementation update: prepaid wallet payments/optional renewals, audited creator/bank/wallet review and private support conversations are now available locally. See `WALLET_OPERATIONS.md` and `NEXT_PHASE_PROGRESS.md`; live funding remains disabled pending acceptance.

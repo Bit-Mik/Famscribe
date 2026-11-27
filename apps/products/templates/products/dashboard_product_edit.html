@@ -1,4 +1,7 @@
 {% extends "dashboard_base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'common/css/product_uploads.css' %}">{% endblock %}
+{% block extra_scripts %}<script src="{% static 'common/js/product_uploads.js' %}" defer></script>{% endblock %}
 
 {% block title %}Edit Digital Product — Famscribe Dashboard{% endblock %}
 {% block dashboard_title %}Edit Product{% endblock %}
@@ -7,71 +10,68 @@
 {% endblock %}
 
 {% block content %}
-{% if form.errors %}<div class="p-4 mb-4 border rounded-lg" role="alert">{{ form.errors }}</div>{% endif %}
+{{ upload_policy|json_script:"product-upload-policy" }}
 <div class="max-w-3xl mx-auto">
     <div class="flex items-center gap-3 mb-6">
-        <a href="{% url 'products:product_list' %}" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">
+        <a href="{% url 'products:product_list' %}" aria-label="Back to products" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
         </a>
         <h2 class="text-sm font-semibold uppercase tracking-wide text-zinc-900 dark:text-zinc-100">Edit Product Details</h2>
     </div>
 
-    <form method="POST" enctype="multipart/form-data" class="space-y-6 bg-white dark:bg-zinc-950/50 p-6 sm:p-8 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm">
-        {% csrf_token %}
+    <form data-product-form data-live-validation method="POST" enctype="multipart/form-data" class="space-y-6 bg-white dark:bg-zinc-950/50 p-6 sm:p-8 border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-sm">
+        {% csrf_token %}{% include 'common/form_field_metadata.html' %}
 
         <div>
-            <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Title</label>
-            <input type="text" name="title" value="{{ form.title.value|default:product.title }}" required
+            <label for="id_title" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Title</label>
+            <input type="text" id="id_title" name="title" value="{{ form.title.value|default_if_none:'' }}" maxlength="150" required
                 class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
+            <p data-field-error class="field-error">{{ form.title.errors|join:" " }}</p>
         </div>
 
         <div>
-            <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Price (in INR ₹)</label>
-            <input type="number" name="price_in_inr" value="{{ form.price_in_inr.value|default:product.price_in_inr }}" min="0" step="0.01" required
+            <label for="id_price_in_inr" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Price (₹)</label>
+            <input type="text" inputmode="decimal" data-product-price id="id_price_in_inr" name="price_in_inr" value="{{ form.price_in_inr.value|default_if_none:'' }}" required
                 class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
-            <p class="text-[12px] text-zinc-500 mt-1.5 font-medium">Minimum price is ₹49.</p>
+            <p data-field-error class="field-error">{{ form.price_in_inr.errors|join:" " }}</p>
+            <p class="text-[12px] text-zinc-500 mt-1.5 font-medium">Use 0 for free, or ₹{{ minimum_paid_price }} or more for a paid product.</p>
         </div>
 
         <div>
-            <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Description</label>
-            <textarea name="description" rows="3"
-                class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none">{{ form.description.value|default:product.description }}</textarea>
+            <label for="id_description" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Description</label>
+            <textarea id="id_description" name="description" rows="3"
+                class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none">{{ form.description.value|default_if_none:'' }}</textarea>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
             <div>
-                <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Cover Image</label>
                 {% if product.cover_image %}
-                    <img src="{{ product.cover_image.url }}" class="w-full h-32 object-cover rounded-lg border border-zinc-200 dark:border-zinc-800 mb-2">
+                    <img src="{{ product.cover_image.url }}" alt="Current cover" class="w-full h-32 object-cover rounded-lg border border-zinc-200 dark:border-zinc-800 mb-2">
                 {% endif %}
-                <input type="file" name="cover_image" accept="image/*"
-                    class="w-full text-[13px] text-zinc-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-[13px] file:font-semibold file:bg-zinc-100 file:text-zinc-900 hover:file:bg-zinc-200 dark:file:bg-zinc-800 dark:file:text-zinc-100 border border-dashed border-zinc-300 dark:border-zinc-700 p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900/50 cursor-pointer">
+                {% include 'products/includes/upload_field.html' with field=form.cover_image heading='Cover image' %}
             </div>
 
             <div>
-                <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Preview Image (Blurred until purchased)</label>
                 {% if product.preview_image %}
-                    <img src="{{ product.preview_image.url }}" class="w-full h-32 object-cover rounded-lg border border-zinc-200 dark:border-zinc-800 mb-2">
+                    <img src="{{ product.preview_image.url }}" alt="Current sneak peek" class="w-full h-32 object-cover rounded-lg border border-zinc-200 dark:border-zinc-800 mb-2">
                 {% endif %}
-                <input type="file" name="preview_image" accept="image/*"
-                    class="w-full text-[13px] text-zinc-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-[13px] file:font-semibold file:bg-zinc-100 file:text-zinc-900 hover:file:bg-zinc-200 dark:file:bg-zinc-800 dark:file:text-zinc-100 border border-dashed border-zinc-300 dark:border-zinc-700 p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900/50 cursor-pointer">
+                {% include 'products/includes/upload_field.html' with field=form.preview_image heading='Sneak peek' %}
             </div>
         </div>
 
         <div>
-            <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Replace Digital File (Optional)</label>
             {% if product.digital_file %}
-                <p class="text-[12px] font-mono text-zinc-500 mb-2">Current file: {{ product.digital_file.name }}</p>
+                <p class="text-[12px] text-zinc-500 mb-2 break-all">Current file: {{ product.digital_file.name }}</p>
             {% endif %}
-            <input type="file" name="digital_file"
-                class="w-full text-[13px] text-zinc-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-[13px] file:font-semibold file:bg-zinc-100 file:text-zinc-900 hover:file:bg-zinc-200 dark:file:bg-zinc-800 dark:file:text-zinc-100 border border-dashed border-zinc-300 dark:border-zinc-700 p-2 rounded-lg bg-zinc-50 dark:bg-zinc-900/50 cursor-pointer">
+            {% include 'products/includes/upload_field.html' with field=form.digital_file digital=True heading='Replace digital file (optional)' %}
         </div>
 
+        <p data-product-form-error role="alert" class="field-error">{{ form.non_field_errors|join:" " }}</p>
         <div class="flex items-center gap-4 pt-4 border-t border-zinc-100 dark:border-zinc-800">
             <a href="{% url 'products:product_list' %}" class="flex-1 py-3 text-center border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/30 text-zinc-700 dark:text-zinc-300 rounded-lg font-bold text-[14px] hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
                 Cancel
             </a>
-            <button type="submit" class="flex-1 py-3 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 rounded-lg font-bold text-[14px] hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm">
+            <button type="submit" data-product-submit class="flex-1 py-3 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 rounded-lg font-bold text-[14px] hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm">
                 Save Changes
             </button>
         </div>

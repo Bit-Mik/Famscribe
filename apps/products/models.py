@@ -102,7 +102,7 @@ class MembershipTier(models.Model):
             models.CheckConstraint(
                 condition=models.Q(is_active=False)
                 | models.Q(price_in_paise=0)
-                | models.Q(price_in_paise__gte=4900),
+                | models.Q(price_in_paise__gte=1000),
                 name='tier_minimum_price',
             ),
         ]
@@ -204,7 +204,7 @@ class DigitalProduct(models.Model):
             models.CheckConstraint(
                 condition=models.Q(is_active=False)
                 | models.Q(price_in_paise=0)
-                | models.Q(price_in_paise__gte=4900),
+                | models.Q(price_in_paise__gte=1000),
                 name='product_minimum_price',
             )
         ]

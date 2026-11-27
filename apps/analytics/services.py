@@ -20,6 +20,7 @@ def confirmed_transactions(creator):
         creator=creator,
         captured_at__isnull=False,
         funds_reconciled=True,
+        is_test_payment=False,
         status__in=[Transaction.Status.SUCCESSFUL, Transaction.Status.REFUNDED],
         total_amount_paid__gt=0,
     ).annotate(
@@ -78,9 +79,9 @@ def get_payout_balance(creator):
     )
     earned = totals['earned'] or 0
     transferred = (
-        Transaction.objects.filter(creator=creator).aggregate(total=Sum('transferred_amount'))[
-            'total'
-        ]
+        Transaction.objects.filter(creator=creator, is_test_payment=False).aggregate(
+            total=Sum('transferred_amount')
+        )['total']
         or 0
     )
     claimed = (

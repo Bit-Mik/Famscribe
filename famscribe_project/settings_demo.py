@@ -22,12 +22,19 @@ if not _secret.exists():
     fd = os.open(_secret, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, 'w') as stream:
         stream.write(secrets.token_urlsafe(64))
+_razorpay_enabled = os.environ.get('FAMSCRIBE_DEMO_RAZORPAY_ENABLED') == '1'
+if _razorpay_enabled and (
+    not os.environ.get('RAZORPAY_KEY_ID', '').startswith('rzp_test_')
+    or not os.environ.get('RAZORPAY_KEY_SECRET')
+):
+    raise ImproperlyConfigured('The demo requires Razorpay test checkout credentials.')
 os.environ.update(
     APP_ENV='development',
     LOAD_DOTENV='False',
     DEBUG='True',
     SECRET_KEY=_secret.read_text().strip(),
     DB_ENGINE='',
+    DATABASE_URL='',
     SQLITE_PATH=str(_demo / 'db.sqlite3'),
     USE_CLOUD_STORAGE='False',
     PAYOUTS_ENABLED='False',
@@ -51,9 +58,12 @@ os.environ.update(
     GOOGLE_CLIENT_SECRET=os.environ.get('GOOGLE_CLIENT_SECRET', '')
     if os.environ.get('FAMSCRIBE_DEMO_GOOGLE_ENABLED') == '1'
     else '',
-    RAZORPAY_KEY_ID='',
-    RAZORPAY_KEY_SECRET='',
-    RAZORPAY_WEBHOOK_SECRET='',
+    RAZORPAY_KEY_ID=os.environ.get('RAZORPAY_KEY_ID', '') if _razorpay_enabled else '',
+    RAZORPAY_KEY_SECRET=os.environ.get('RAZORPAY_KEY_SECRET', '') if _razorpay_enabled else '',
+    RAZORPAY_WEBHOOK_SECRET=os.environ.get('RAZORPAY_WEBHOOK_SECRET', '')
+    if _razorpay_enabled
+    else '',
+    RAZORPAY_ROUTE_ENABLED='False',
     RAZORPAY_X_KEY_ID='',
     RAZORPAY_X_KEY_SECRET='',
     RAZORPAY_X_ACCOUNT_NUMBER='',
@@ -71,5 +81,5 @@ LEGACY_MEDIA_ROOT = _demo / 'legacy'
 PRIVATE_MEDIA_ROOT = _demo / 'private'
 STORAGES = {
     'default': {'BACKEND': 'apps.common.storage.PrivateFileSystemStorage'},
-    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    'staticfiles': {'BACKEND': 'apps.common.storage.DevelopmentStaticFilesStorage'},
 }

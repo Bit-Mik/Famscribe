@@ -1,0 +1,105 @@
+.field-control {
+    position: relative;
+}
+
+.field-state-auto,
+.field-control-auto {
+    display: block;
+    min-width: 0;
+}
+
+.field-control-auto > input,
+.field-control-auto > select,
+.field-control-auto > textarea {
+    display: block;
+    width: 100%;
+}
+
+[data-validation-control][aria-invalid='true'] {
+    border-color: #dc2626 !important;
+    background-color: #fff7f7 !important;
+    outline-color: #dc2626;
+}
+
+input[data-validation-control][aria-invalid='true']:not([type='checkbox']):not([type='radio']),
+textarea[data-validation-control][aria-invalid='true'] {
+    padding-right: 3rem !important;
+}
+
+input[data-validation-control][type='number'][aria-invalid='true'] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+input[data-validation-control][type='number'][aria-invalid='true']::-webkit-inner-spin-button,
+input[data-validation-control][type='number'][aria-invalid='true']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+}
+
+.dark [data-validation-control][aria-invalid='true'] {
+    border-color: #f87171 !important;
+    background-color: #291416 !important;
+    outline-color: #f87171;
+}
+
+select[data-validation-control][aria-invalid='true'] {
+    padding-right: 5rem !important;
+}
+
+.field-warning {
+    position: absolute;
+    right: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1rem;
+    height: 1rem;
+    pointer-events: none;
+}
+
+.field-warning[hidden] {
+    display: none;
+}
+
+.field-warning svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.field-control-select .field-warning {
+    right: 3rem;
+}
+
+.field-control-choice.field-has-error {
+    padding-right: 2.5rem;
+}
+
+.field-control-choice .field-warning {
+    top: 0.5rem;
+    transform: none;
+}
+
+.field-control-choice input[aria-invalid='true'] {
+    outline: 1px solid #dc2626;
+    outline-offset: 2px;
+}
+
+.field-control-upload.field-has-error {
+    box-shadow: inset 0 0 0 1px #dc2626;
+}
+
+.field-error {
+    display: block;
+    margin-top: 0.375rem;
+    color: #dc2626;
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+
+.field-error:empty {
+    display: none;
+}
+
+.dark .field-error {
+    color: #f87171;
+}

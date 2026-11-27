@@ -19,6 +19,14 @@ Put the three Auth0 values in the private `.env`. `AUTH0_DOMAIN` is a hostname w
 
 Auth0 requires HTTPS for the optional **Application Login URI**, even for local testing. Leave that field blank for the HTTP preview. The localhost HTTP **Allowed Callback URLs** value above is a separate setting. Enter dashboard URLs as plain text, without Markdown brackets.
 
+Prepared [hosted login branding and password settings](auth0/README.md) match the
+website's dark theme and lowercase wordmark. Auth0's Flexible Password Policy can
+require 8 characters and all four character types. These settings are configured
+in Auth0, not in Django; they require dashboard or tenant management access.
+The installed MCP server's scope picker does not expose connection, branding or
+prompt permissions. Its Forms tools do not manage Universal Login themes. Use the
+dashboard or appropriately scoped Management API access for these changes.
+
 ```bash
 .venv/bin/python scripts/dev.py stop
 .venv/bin/python scripts/dev.py start --port 8088 --exact-port --auth0-config .env

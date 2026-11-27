@@ -1,0 +1,26 @@
+#header {
+    background: #09090b;
+    color: #fafafa;
+}
+
+.admin-brand {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.admin-brand a,
+.admin-brand img {
+    display: block;
+}
+
+.admin-brand img {
+    width: 134px;
+    height: 25px;
+}
+
+.admin-brand span {
+    color: #a1a1aa;
+    font-size: 12px;
+}

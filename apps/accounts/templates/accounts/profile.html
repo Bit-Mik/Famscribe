@@ -15,7 +15,7 @@
 <header class="w-full relative bg-white dark:bg-zinc-950 mb-8">
     <!-- Banner -->
     {% if creator.banner_image %}
-    <img src="{{ creator.banner_image.url }}" class="h-48 md:h-64 w-full object-cover">
+    <img src="{{ creator.banner_image.url }}" alt="" class="h-48 md:h-64 w-full object-cover">
     {% else %}
     <div class="h-48 md:h-64 bg-zinc-200 dark:bg-zinc-900 w-full object-cover"></div>
     {% endif %}
@@ -24,7 +24,7 @@
         <!-- Avatar -->
         <div class="-mt-16 md:-mt-20 mb-4 flex justify-center">
             {% if creator.profile_picture %}
-            <img src="{{ creator.profile_picture.url }}" class="w-32 h-32 md:w-40 md:h-40 rounded-full border-4 border-white dark:border-zinc-950 object-cover shadow-sm relative z-10 bg-white dark:bg-zinc-950">
+            <img src="{{ creator.profile_picture.url }}" alt="{{ creator.user.get_full_name|default:creator.slug }}" class="w-32 h-32 md:w-40 md:h-40 rounded-full border-4 border-white dark:border-zinc-950 object-cover shadow-sm relative z-10 bg-white dark:bg-zinc-950">
             {% else %}
             <div class="w-32 h-32 md:w-40 md:h-40 rounded-full border-4 border-white dark:border-zinc-950 bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-4xl font-bold text-zinc-400 shadow-sm relative z-10">
                 {% with name=creator.user.get_full_name|default:creator.slug %}
@@ -113,7 +113,7 @@
     <div class="flex items-center justify-between mb-4">
         <h2 id="section-title" class="text-sm font-semibold uppercase tracking-wide text-zinc-900 dark:text-zinc-100">Recent Updates</h2>
         {% if not visitor_email %}
-        <button onclick="openMagicLinkModal()" class="text-[12px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors font-medium">
+        <button onclick="openMagicLinkModal()" aria-label="Verify your email for purchased memberships and files" class="text-[12px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors font-medium">
             Already a member? Log in
         </button>
         {% else %}
@@ -185,9 +185,9 @@
 
     <!-- Products Content -->
     <section id="tab-content-products" class="space-y-6 hidden">
+        {% include 'pagination.html' with page_obj=products_page parameter='products_page' anchor='products' %}
         {% if products_data %}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {% include 'pagination.html' with page_obj=products_page parameter='products_page' anchor='products' %}
             {% for item in products_data %}
             {% with product=item.product is_unlocked=item.is_unlocked %}
             <div class="group border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden
@@ -377,15 +377,15 @@
 <!-- Backdrop -->
 <div
     id="checkout-backdrop"
-    class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm
-           opacity-0 pointer-events-none backdrop-transition"
-    onclick="closeCheckout()"
-></div>
+    data-modal-backdrop
+    class="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm hidden opacity-0 backdrop-transition flex items-end justify-center pt-4"
+>
 
 <!-- Modal Panel -->
 <div
     id="checkout-modal"
-    class="fixed inset-x-0 bottom-0 z-50 translate-y-full modal-slide"
+    role="dialog" aria-modal="true" aria-labelledby="checkout-title" aria-describedby="checkout-tier-label" inert
+    class="w-full max-w-5xl max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain translate-y-full modal-slide"
 >
     <div class="max-w-5xl mx-auto bg-white dark:bg-zinc-900
                 border-t border-x border-zinc-200 dark:border-zinc-800
@@ -399,9 +399,9 @@
         <div class="px-6 pb-8 pt-4">
 
             <!-- Header Row -->
-            <div class="flex items-center justify-between mb-8">
-                <div>
-                    <h2 class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+            <div class="flex items-center justify-between gap-4 mb-8">
+                <div class="min-w-0">
+                    <h2 id="checkout-title" class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
                         Checkout
                     </h2>
                     <p class="text-[13px] text-zinc-400 dark:text-zinc-500 mt-0.5 font-mono"
@@ -412,7 +412,7 @@
                 <button
                     type="button"
                     onclick="closeCheckout()"
-                    class="w-8 h-8 flex items-center justify-center rounded-md
+                    class="w-8 h-8 shrink-0 flex items-center justify-center rounded-md
                            text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100
                            hover:bg-zinc-100 dark:hover:bg-zinc-800
                            transition-colors cursor-pointer"
@@ -427,6 +427,7 @@
             <!-- Form -->
             <form method="POST" action="#" id="checkout-form">
                 {% csrf_token %}
+                <div id="checkout-notifications"></div>
                 <input type="hidden" name="tier_id" id="checkout-tier-id" value="">
                 <input type="hidden" name="product_id" id="checkout-product-id" value="">
 
@@ -498,6 +499,7 @@
         </div>
     </div>
 </div>
+</div>
 
 <!-- ═══════════════════════════════════════════════════════════
      BUYER MAGIC LINK MODAL — Passwordless Sign-In
@@ -506,22 +508,23 @@
 <!-- Backdrop -->
 <div
     id="magic-link-backdrop"
-    class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm opacity-0 pointer-events-none backdrop-transition hidden"
-    onclick="closeMagicLinkModal()"
-></div>
+    data-modal-backdrop
+    class="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm hidden opacity-0 backdrop-transition flex items-center justify-center p-4"
+>
 
 <!-- Modal Panel -->
 <div
     id="magic-link-modal"
-    class="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none opacity-0 transition-opacity duration-200 hidden"
+    role="dialog" aria-modal="true" aria-labelledby="magic-link-title" inert
+    class="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain opacity-0 transition-opacity duration-200"
 >
-    <div class="w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl p-6 transform scale-95 transition-transform duration-200" id="magic-link-card">
-        <div class="flex items-center justify-between mb-6">
+    <div class="w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl p-6">
+        <div class="flex items-center justify-between gap-4 mb-6">
             <div>
-                <h3 class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Sign In to Famscribe</h3>
+                <h3 id="magic-link-title" class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Sign In to Famscribe</h3>
                 <p class="text-[13px] text-zinc-500 mt-0.5">Passwordless access to your memberships & files.</p>
             </div>
-            <button type="button" onclick="closeMagicLinkModal()" class="w-8 h-8 flex items-center justify-center rounded-md text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
+            <button type="button" onclick="closeMagicLinkModal()" aria-label="Close sign-in" class="w-8 h-8 shrink-0 flex items-center justify-center rounded-md text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -553,14 +556,9 @@
         </form>
     </div>
 </div>
+</div>
 
 {% endif %}
-<nav class="flex gap-4 my-6 text-sm" aria-label="Profile pages">
-{% if posts_page.has_previous %}<a href="?posts_page={{ posts_page.previous_page_number }}">Previous posts</a>{% endif %}
-{% if posts_page.has_next %}<a href="?posts_page={{ posts_page.next_page_number }}">More posts</a>{% endif %}
-{% if products_page.has_previous %}<a href="?products_page={{ products_page.previous_page_number }}&tab=products">Previous products</a>{% endif %}
-{% if products_page.has_next %}<a href="?products_page={{ products_page.next_page_number }}&tab=products">More products</a>{% endif %}
-</nav>
 {% endblock %}
 
 
@@ -605,11 +603,13 @@
     }
     window.switchTab = switchTab;
 
-    // Check URL hash on initial load
+    // Preserve the selected tab when following pagination or shared links.
     document.addEventListener('DOMContentLoaded', () => {
         const hash = window.location.hash.replace('#', '');
-        if (['posts', 'products', 'memberships'].includes(hash)) {
-            switchTab(hash);
+        const tabs = ['posts', 'products', 'memberships'];
+        const selected = tabs.includes(hash) ? hash : new URLSearchParams(location.search).get('tab');
+        if (tabs.includes(selected)) {
+            switchTab(selected);
         }
     });
 
@@ -629,7 +629,53 @@
     const paymentMethod = document.getElementById('checkout-payment-method');
     const renewOptions = document.getElementById('checkout-renewal-options');
     const renewCheckbox = document.getElementById('checkout-auto-renew');
+    const recovery = document.getElementById('purchase-recovery');
+    const notificationRegion = document.getElementById('notification-region');
+    const notificationHome = notificationRegion?.parentElement;
+    function mountCheckoutNotifications() {
+        if (!notificationRegion) return;
+        document.getElementById('checkout-notifications').append(notificationRegion);
+        notificationRegion.classList.add('notification-region-inline');
+    }
+    function restoreCheckoutNotifications() {
+        if (!notificationRegion) return;
+        notificationHome.append(notificationRegion);
+        notificationRegion.classList.remove('notification-region-inline');
+    }
+    const checkoutStates = new Map();
     let checkoutAmount = 0;
+    let checkoutCta = ctaText.textContent;
+    function checkoutState() {
+        const key = tierInput.value ? 'tier:' + tierInput.value : 'product:' + productInput.value;
+        if (!checkoutStates.has(key)) checkoutStates.set(key, {busy: false, submitted: false});
+        return checkoutStates.get(key);
+    }
+    function showPurchaseRecovery(message, statusUrl) {
+        if (!statusUrl) return;
+        const link = document.createElement('a');
+        link.href = statusUrl;
+        link.className = 'underline font-semibold';
+        link.textContent = 'Check this purchase';
+        recovery.replaceChildren(document.createTextNode(message + ' '), link);
+        recovery.classList.remove('hidden');
+    }
+    function syncCheckoutState() {
+        const state = checkoutState();
+        form.dataset.paymentSubmitted = String(state.submitted);
+        form.querySelector('button[type="submit"]').disabled = state.busy || state.submitted;
+        ctaText.textContent = state.busy ? 'Processing...' : checkoutCta;
+        if (paymentMethod) {
+            paymentMethod.disabled = state.busy || !!state.order;
+            if (state.method) paymentMethod.value = state.method;
+        }
+        if (renewCheckbox) {
+            renewCheckbox.disabled = state.busy || !!state.order;
+            if (state.order) renewCheckbox.checked = state.order.wallet_auto_renew;
+        }
+        recovery.classList.add('hidden');
+        recovery.replaceChildren();
+        showPurchaseRecovery(state.message || 'Your purchase has been started.', state.order?.status_url);
+    }
     function setCheckoutAmount(amount) {
         checkoutAmount = amount;
         const choice = document.getElementById('checkout-payment-choice');
@@ -647,14 +693,12 @@
         productInput.value = '';
         setCheckoutAmount(priceInPaise);
         tierLabel.textContent = priceInPaise === 0 ? tierTitle + ' · Free' : tierTitle + ' · ₹' + tierPrice;
-        ctaText.textContent = priceInPaise === 0 ? 'Join for free' : 'Proceed to Pay ₹' + tierPrice;
+        checkoutCta = priceInPaise === 0 ? 'Join for free' : 'Proceed to Pay ₹' + tierPrice;
+        if (paymentMethod && !checkoutState().order) paymentMethod.value = paymentMethod.options[0].value;
+        syncCheckoutState();
+        mountCheckoutNotifications();
 
-        backdrop.classList.remove('opacity-0', 'pointer-events-none');
-        backdrop.classList.add('opacity-100', 'pointer-events-auto');
-        modal.classList.remove('translate-y-full');
-        modal.classList.add('translate-y-0');
-        document.body.style.overflow = 'hidden';
-        setTimeout(() => (emailIn.type === 'hidden' ? form.querySelector('button[type="submit"]') : emailIn).focus(), 400);
+        window.FamscribeDialogs.open(backdrop);
     }
 
     function openProductCheckout(productId, productTitle, productPrice, priceInPaise) {
@@ -663,40 +707,32 @@
         productInput.value = productId;
         setCheckoutAmount(priceInPaise);
         tierLabel.textContent = priceInPaise === 0 ? productTitle + ' · Free' : productTitle + ' · ₹' + productPrice;
-        ctaText.textContent = priceInPaise === 0 ? 'Download for Free' : 'Proceed to Pay ₹' + productPrice;
+        checkoutCta = priceInPaise === 0 ? 'Download for Free' : 'Proceed to Pay ₹' + productPrice;
+        if (paymentMethod && !checkoutState().order) paymentMethod.value = paymentMethod.options[0].value;
+        syncCheckoutState();
+        mountCheckoutNotifications();
 
-        backdrop.classList.remove('opacity-0', 'pointer-events-none');
-        backdrop.classList.add('opacity-100', 'pointer-events-auto');
-        modal.classList.remove('translate-y-full');
-        modal.classList.add('translate-y-0');
-        document.body.style.overflow = 'hidden';
-        setTimeout(() => (emailIn.type === 'hidden' ? form.querySelector('button[type="submit"]') : emailIn).focus(), 400);
+        window.FamscribeDialogs.open(backdrop);
     }
 
     function closeCheckout() {
-        modal.classList.remove('translate-y-0');
-        modal.classList.add('translate-y-full');
-        backdrop.classList.remove('opacity-100', 'pointer-events-auto');
-        backdrop.classList.add('opacity-0', 'pointer-events-none');
-        document.body.style.overflow = '';
+        window.FamscribeDialogs.close(backdrop);
     }
 
-    // Escape key dismissal
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            closeCheckout();
-            closeMagicLinkModal();
-        }
+    backdrop.addEventListener('famscribe:dialog-close', () => {
+        modal.classList.add('translate-y-full');
+        restoreCheckoutNotifications();
     });
 
     // Handle form submission and Razorpay Checkout
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         
-        const originalCtaText = ctaText.textContent;
-        ctaText.textContent = 'Processing...';
-        const submitBtn = form.querySelector('button[type="submit"]');
-        submitBtn.disabled = true;
+        const state = checkoutState();
+        if (state.busy || state.submitted) return;
+        state.busy = true;
+        state.method = paymentMethod?.value;
+        syncCheckoutState();
 
         try {
             const bodyPayload = {
@@ -721,50 +757,41 @@
                 bodyPayload.request_key = requestKey;
             }
 
-            const response = await fetch('/payments/checkout/', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
-                },
-                body: JSON.stringify(bodyPayload)
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                if (data.signin_required) { closeCheckout(); openMagicLinkModal(); return; }
-                throw new Error(data.error || 'Failed to initialize payment');
-            }
+            const data = state.order || await window.FamscribePayments.jsonRequest(
+                '/payments/checkout/', bodyPayload, form.elements.csrfmiddlewaretoken.value
+            );
+            state.order = data;
 
             if (data.is_free) {
                 if (walletStorageKey) { try { sessionStorage.removeItem(walletStorageKey); } catch (_) {} }
-                closeCheckout();
-                window.location.reload();
+                state.submitted = true;
+                state.message = 'Your purchase is complete.';
+                if (checkoutState() === state && !backdrop.classList.contains('hidden')) {
+                    closeCheckout();
+                    window.location.reload();
+                }
                 return;
             }
 
-            await window.FamscribePayments.pay(data, form.querySelector('[name=csrfmiddlewaretoken]').value, emailIn.value);
-            closeCheckout();
-            window.location.reload();
+            if (checkoutState() !== state || backdrop.classList.contains('hidden')) return;
+            syncCheckoutState();
+            await window.FamscribePayments.pay(data, form.elements.csrfmiddlewaretoken.value, emailIn.value);
+            state.submitted = true;
+            state.message = 'Your purchase is complete.';
+            if (checkoutState() === state && !backdrop.classList.contains('hidden')) {
+                closeCheckout();
+                window.location.reload();
+            }
 
         } catch (error) {
-            if (error.paymentSubmitted) form.dataset.paymentSubmitted = "true";
-            if (error.statusUrl) {
-                const recovery = document.getElementById('purchase-recovery');
-                const link = document.createElement('a');
-                link.href = error.statusUrl;
-                link.className = 'underline font-semibold';
-                link.textContent = 'Check this purchase';
-                recovery.replaceChildren(document.createTextNode('Your payment result is uncertain. '), link);
-                recovery.classList.remove('hidden');
-            }
-            alert("Error: " + error.message);
+            state.submitted = !!error.paymentSubmitted;
+            state.message = error.message;
+            if (checkoutState() !== state || backdrop.classList.contains('hidden')) return;
+            if (error.signinRequired) { closeCheckout(); openMagicLinkModal(); return; }
+            window.FamscribeNotifications.show(error.message);
         } finally {
-            ctaText.textContent = originalCtaText;
-            submitBtn.disabled = form.dataset.paymentSubmitted === "true";
-            if (paymentMethod) paymentMethod.disabled = form.dataset.paymentSubmitted === "true";
-            if (renewCheckbox) renewCheckbox.disabled = form.dataset.paymentSubmitted === "true";
+            state.busy = false;
+            syncCheckoutState();
         }
     });
 
@@ -775,38 +802,13 @@
         {% if auth0_signin_enabled %}
         window.location.assign(profileSignInUrl);
         {% else %}
-        const modal = document.getElementById('magic-link-modal');
-        const backdrop = document.getElementById('magic-link-backdrop');
-        backdrop.classList.remove('hidden');
-        modal.classList.remove('hidden');
-        requestAnimationFrame(() => {
-            backdrop.classList.remove('opacity-0', 'pointer-events-none');
-            backdrop.classList.add('opacity-100', 'pointer-events-auto');
-            modal.classList.remove('opacity-0', 'pointer-events-none');
-            modal.classList.add('opacity-100', 'pointer-events-auto');
-            document.getElementById('magic-link-card').classList.remove('scale-95');
-            document.getElementById('magic-link-card').classList.add('scale-100');
-        });
-        document.body.style.overflow = 'hidden';
-        setTimeout(() => document.getElementById('magic-email').focus(), 200);
+        window.FamscribeDialogs.open(document.getElementById('magic-link-backdrop'));
         {% endif %}
     }
 
     function closeMagicLinkModal() {
-        const modal = document.getElementById('magic-link-modal');
         const backdrop = document.getElementById('magic-link-backdrop');
-        if (!modal || !backdrop) return;
-        backdrop.classList.remove('opacity-100', 'pointer-events-auto');
-        backdrop.classList.add('opacity-0', 'pointer-events-none');
-        modal.classList.remove('opacity-100', 'pointer-events-auto');
-        modal.classList.add('opacity-0', 'pointer-events-none');
-        document.getElementById('magic-link-card').classList.remove('scale-100');
-        document.getElementById('magic-link-card').classList.add('scale-95');
-        document.body.style.overflow = '';
-        setTimeout(() => {
-            modal.classList.add('hidden');
-            backdrop.classList.add('hidden');
-        }, 200);
+        if (backdrop) window.FamscribeDialogs.close(backdrop);
     }
 
     {% if not auth0_signin_enabled %}
@@ -842,14 +844,14 @@
                 feedback.className = "mb-4 p-3 rounded-lg text-[13px] bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-300 border border-red-200 dark:border-red-800";
                 feedback.textContent = data.error || 'Failed to send magic link.';
                 feedback.classList.remove('hidden');
-                submitBtn.disabled = form.dataset.paymentSubmitted === "true";
+                submitBtn.disabled = false;
                 submitBtn.textContent = 'Send Magic Link';
             }
         } catch (err) {
             feedback.className = "mb-4 p-3 rounded-lg text-[13px] bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-300 border border-red-200 dark:border-red-800";
             feedback.textContent = 'An error occurred. Please try again.';
             feedback.classList.remove('hidden');
-            submitBtn.disabled = form.dataset.paymentSubmitted === "true";
+            submitBtn.disabled = false;
             submitBtn.textContent = 'Send Magic Link';
         }
     }

@@ -1,0 +1,27 @@
+.upload-zone {
+    min-width: 0;
+    transition: border-color 150ms, background-color 150ms;
+}
+
+.upload-zone.is-dragging,
+[data-upload-launch].is-dragging {
+    border-color: #52525b;
+    background-color: #f4f4f5;
+}
+
+.dark .upload-zone.is-dragging,
+.dark [data-upload-launch].is-dragging {
+    border-color: #fafafa;
+    background-color: #27272a;
+}
+
+.upload-zone:focus-visible,
+[data-upload-launch]:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
+}
+
+[data-product-submit]:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

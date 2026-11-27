@@ -14,6 +14,7 @@ test.beforeEach(async ({ page }, info) => {
     );
 });
 async function openMenu(page) {
+    await page.waitForLoadState('load');
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     return page.getByRole('navigation', { name: 'Account navigation' });
 }
@@ -63,6 +64,7 @@ test('creator switches to member, joins a creator, and returns to the studio', a
         'true',
     );
     await menu.getByRole('button', { name: 'Creator', exact: true }).click();
+    await expect(page).toHaveURL(/\/creator\/dashboard\/$/);
     menu = await openMenu(page);
     await expect(menu.getByRole('button', { name: 'Creator', exact: true })).toHaveAttribute(
         'aria-pressed',
@@ -100,6 +102,7 @@ test('creator switches to member, joins a creator, and returns to the studio', a
         await page.screenshot({ path: '.local/visual-checks/member-mode-menu.png' });
     }
     await menu.getByRole('link', { name: 'Explore', exact: true }).click();
+    await page.waitForURL('http://127.0.0.1:8091/');
     menu = await openMenu(page);
     await expect(menu.getByRole('link', { name: 'My library', exact: true })).toBeVisible();
     await menu.getByRole('button', { name: 'Creator', exact: true }).click();
@@ -156,7 +159,7 @@ test('Google connects an authoritative account without requesting another email'
         });
     });
     await page.goto('/creator/auth/sign-in/');
-    await page.getByRole('button', { name: 'Continue with Google' }).click();
+    await page.getByRole('button', { name: 'Google' }).click();
     await expect(page.getByRole('heading', { name: 'My library', exact: true })).toBeVisible();
     expect(fs.readdirSync(fixtures().emails).length).toBe(before);
     const menu = await openMenu(page);
@@ -170,7 +173,12 @@ test('public menu has one sign-in and never advertises admin even to staff', asy
     await page.goto('/');
     let menu = await openMenu(page);
     await expect(menu.getByRole('link', { name: 'Sign in', exact: true })).toHaveCount(1);
-    for (const label of ['Member sign-in', 'Creator sign-in', 'Admin workspace']) {
+    for (const label of [
+        'Member sign-in',
+        'Creator sign-in',
+        'Admin workspace',
+        'Start creating',
+    ]) {
         await expect(menu.getByRole('link', { name: label, exact: true })).toHaveCount(0);
     }
     await menu.getByRole('link', { name: 'Sign in', exact: true }).click();

@@ -18,6 +18,9 @@ def save_bank_account(creator, data):
             'account_type',
         )
         values = {field: data.get(field, getattr(bank, field, '')) for field in fields}
+        for field in ('account_holder_name', 'bank_name', 'branch_name', 'ifsc_code'):
+            if field in data:
+                values[field] = values[field].strip().upper()
         if (
             bank
             and all(getattr(bank, field) == values[field] for field in fields)

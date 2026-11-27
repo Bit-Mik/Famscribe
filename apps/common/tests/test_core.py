@@ -84,6 +84,25 @@ class CommonTests(ProjectTestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('account_number', form.errors)
         self.assertIn('ifsc_code', form.errors)
+        for number in ('12345678x', '123456.78', '１２３４５６７８９', '²' * 9):
+            form = BankAccountForm(
+                {
+                    'account_holder_name': 'Creator',
+                    'account_number': number,
+                    'ifsc_code': 'HDFC0000001',
+                }
+            )
+            self.assertFalse(form.is_valid())
+            self.assertIn('account_number', form.errors)
+        form = BankAccountForm(
+            {
+                'account_holder_name': 'Creator',
+                'account_number': '000123456789',
+                'ifsc_code': 'HDFC0000001',
+            }
+        )
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.cleaned_data['account_number'], '000123456789')
 
     def test_kyc_document_and_legacy_files_remain_private(self):
         name = 'creators/kyc_docs/legacy.pdf'
@@ -213,7 +232,12 @@ class CommonTests(ProjectTestCase):
 
             def handle_starttag(self, tag, attrs):
                 attrs = dict(attrs)
-                if tag == 'script' and 'src' not in attrs:
+                if (
+                    tag == 'script'
+                    and 'src' not in attrs
+                    and attrs.get('type', '').lower()
+                    in {'', 'module', 'text/javascript', 'application/javascript'}
+                ):
                     self.inside = True
                     self.scripts.append('')
                 self.handlers.extend(

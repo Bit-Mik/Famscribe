@@ -4,7 +4,7 @@
 {% block extra_head %}<link rel="canonical" href="{{ canonical_url }}">{% endblock %}
 {% block content %}
 <article class="max-w-3xl mx-auto space-y-6 break-words">
-{% if creator.user.is_active %}<a class="text-sm underline" href="{% url 'accounts:creator_profile' creator.slug %}">← {{ creator.user.get_full_name|default:creator.slug }}</a>{% endif %}
+{% if creator.is_available %}<a class="text-sm underline" href="{% url 'accounts:creator_profile' creator.slug %}">← {{ creator.user.get_full_name|default:creator.slug }}</a>{% endif %}
 <header><p class="text-sm text-zinc-500">{% if post.tier_id %}{{ post.tier.title }} members{% else %}Public post{% endif %} · {{ post.created_at|date:'M j, Y' }}</p><h1 class="text-3xl font-bold mt-3">{{ post.title }}</h1></header>
 {% if unlocked %}
 {% if owner %}<p class="text-sm text-zinc-500">You’re viewing your own post.</p>{% endif %}

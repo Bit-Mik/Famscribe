@@ -3,18 +3,17 @@
 <form method="post" action="{% url 'accounts:auth0_start' %}">{% csrf_token %}
 <input type="hidden" name="next" value="{{ auth_next }}">
 <input type="hidden" name="connection" value="google">
-<button class="w-full h-12 flex items-center justify-center border border-zinc-300 dark:border-zinc-700 rounded-xl px-5 font-medium">Continue with Google</button>
+{% include 'accounts/includes/google_signin_button.html' %}
 </form>
 <form method="post" action="{% url 'accounts:auth0_start' %}">{% csrf_token %}
 <input type="hidden" name="next" value="{{ auth_next }}">
 <button class="w-full h-12 flex items-center justify-center rounded-xl px-5 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold">Sign in or create an account</button>
 </form>
-<p class="text-center text-sm leading-6 text-zinc-600 dark:text-zinc-400">Use Google or an email and password.</p>
 </div>
 {% elif google_signin_enabled %}
 <form method="post" action="{% url 'accounts:google_start' %}" class="mb-4">{% csrf_token %}
 <input type="hidden" name="intent" value="buyer">
 <input type="hidden" name="next" value="{{ auth_next }}">
-<button class="w-full h-12 flex items-center justify-center border border-zinc-300 dark:border-zinc-700 rounded-xl px-5 font-medium">Continue with Google</button>
+{% include 'accounts/includes/google_signin_button.html' %}
 </form>
 {% endif %}

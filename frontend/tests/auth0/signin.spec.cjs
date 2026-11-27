@@ -45,7 +45,7 @@ test('Auth0 Google creates a member without a Famscribe email and member switch 
         path: `test-results/auth0-signin-${info.project.name}.png`,
         fullPage: true,
     });
-    await page.getByRole('button', { name: 'Continue with Google', exact: true }).click();
+    await page.getByRole('button', { name: 'Google', exact: true }).click();
     await expect(page).toHaveURL(/dashboard\/buyer-settings/);
     await page.goto('/creator/account/start-creating/');
     const address = page.getByLabel('Your page address', { exact: true });
@@ -94,7 +94,7 @@ test('Auth0 checkout uses the signed-in account and library membership details s
         .filter({ has: page.getByRole('heading', { name: 'Community', exact: true }) });
     await community.getByRole('button').click();
     await expect(page).toHaveURL(/auth\/sign-in/);
-    await page.getByRole('button', { name: 'Continue with Google', exact: true }).click();
+    await page.getByRole('button', { name: 'Google', exact: true }).click();
     await expect(page).toHaveURL(/creator\/demo-creator\/$/);
     await page.locator('#tab-btn-memberships').click();
     await community.getByRole('button').click();
@@ -191,9 +191,7 @@ test('Auth0 login cancellation returns to the simplified sign-in choices', async
     await page.getByRole('button', { name: 'Sign in or create an account', exact: true }).click();
     await expect(page).toHaveURL(/auth\/sign-in/);
     await expect(page.getByText(/Sign-in could not be completed/)).toBeVisible();
-    await expect(
-        page.getByRole('button', { name: 'Continue with Google', exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Google', exact: true })).toBeVisible();
     await expect(
         page.getByRole('button', { name: 'Sign in or create an account', exact: true }),
     ).toBeVisible();

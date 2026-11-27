@@ -2,7 +2,8 @@
 <div class="flex justify-between gap-4 items-center mb-3"><h2 id="bank-details-title" class="text-xl font-bold">{% if bank_account %}Update bank details{% else %}Add bank details{% endif %}</h2><button type="button" data-close-bank aria-label="Close bank details" class="rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-900">✕</button></div>
 <p class="text-sm text-zinc-500 mb-5">Submit the account you want to receive payouts in. New or changed details must be reviewed by our team.</p>
 <form method="post" action="{% url 'accounts:add_bank_account' %}" class="space-y-4">{% csrf_token %}{{ bank_form.non_field_errors }}
-{% for field in bank_form %}<div><label for="{{ field.id_for_label }}" class="block text-sm font-semibold mb-2">{{ field.label }}</label>{{ field }}<div class="text-sm text-red-600 dark:text-red-400 mt-1">{{ field.errors }}</div></div>{% endfor %}
+{% include 'common/form_field_metadata.html' with form=bank_form %}
+{% for field in bank_form %}<div data-field-state><label for="{{ field.id_for_label }}" class="block text-sm font-semibold mb-2">{{ field.label }}</label>{{ field }}<p data-field-error class="text-sm text-red-600 dark:text-red-400 mt-1">{% for error in field.errors %}{{ error }} {% endfor %}</p></div>{% endfor %}
 {% if bank_account %}<p class="text-sm text-zinc-500">Enter the full account number again to submit an update.</p>{% endif %}
 <div class="flex justify-end gap-3 pt-3"><button type="button" data-close-bank class="rounded-lg border border-zinc-200 dark:border-zinc-800 px-4 py-2">Cancel</button><button class="rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 px-4 py-2 font-semibold">Submit for review</button></div></form>
 </dialog>

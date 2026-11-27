@@ -13,6 +13,55 @@ spec.loader.exec_module(dev)
 
 
 class RunnerTests(unittest.TestCase):
+    def test_razorpay_opt_in_imports_only_test_checkout_credentials(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            config = Path(directory) / 'payment.env'
+            config.write_text(
+                'RAZORPAY_KEY_ID=rzp_test_fixture\nRAZORPAY_KEY_SECRET=fixture-secret\n'
+                'RAZORPAY_WEBHOOK_SECRET=fixture-webhook\nRAZORPAY_X_KEY_SECRET=never-import\n'
+                'DB_PASSWORD=never-import\nAWS_SECRET_ACCESS_KEY=never-import\n'
+            )
+            env = dev.environment('demo', 8088, razorpay_test_config=config)
+            self.assertEqual(env['RAZORPAY_KEY_ID'], 'rzp_test_fixture')
+            self.assertEqual(env['RAZORPAY_KEY_SECRET'], 'fixture-secret')
+            self.assertEqual(env['RAZORPAY_WEBHOOK_SECRET'], 'fixture-webhook')
+            self.assertEqual(env['FAMSCRIBE_DEMO_RAZORPAY_ENABLED'], '1')
+            for key in ('DB_PASSWORD', 'AWS_SECRET_ACCESS_KEY', 'RAZORPAY_X_KEY_SECRET'):
+                self.assertNotIn(key, env)
+            with self.assertRaisesRegex(RuntimeError, 'isolated demo'):
+                dev.environment('project', 8088, razorpay_test_config=config)
+
+    def test_razorpay_live_or_missing_keys_are_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / 'payment.env'
+            with self.assertRaisesRegex(RuntimeError, 'not found'):
+                dev.environment('demo', 8088, razorpay_test_config=config)
+            for key_id in ('rzp_live_fixture', 'invalid'):
+                config.write_text(f'RAZORPAY_KEY_ID={key_id}\nRAZORPAY_KEY_SECRET=fixture-secret\n')
+                with self.assertRaisesRegex(RuntimeError, 'only Razorpay test keys'):
+                    dev.environment('demo', 8088, razorpay_test_config=config)
+            config.write_text('RAZORPAY_KEY_ID=rzp_test_fixture\n')
+            with self.assertRaisesRegex(RuntimeError, 'RAZORPAY_KEY_SECRET'):
+                dev.environment('demo', 8088, razorpay_test_config=config)
+
+    def test_default_demo_disables_inherited_test_payment_opt_in(self):
+        with patch.dict(os.environ, {'FAMSCRIBE_DEMO_RAZORPAY_ENABLED': '1'}):
+            env = dev.environment('demo', 8088)
+            self.assertEqual(env['FAMSCRIBE_DEMO_RAZORPAY_ENABLED'], '')
+
+    def test_auth0_and_razorpay_can_be_enabled_together(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            config = Path(directory) / 'private.env'
+            config.write_text(
+                'AUTH0_DOMAIN=fixture.auth0.com\nAUTH0_CLIENT_ID=fixture-client\n'
+                'AUTH0_CLIENT_SECRET=fixture-secret\nRAZORPAY_KEY_ID=rzp_test_fixture\n'
+                'RAZORPAY_KEY_SECRET=fixture-payment-secret\n'
+            )
+            env = dev.environment('demo', 8088, auth0_config=config, razorpay_test_config=config)
+            self.assertEqual(env['FAMSCRIBE_DEMO_AUTH0_ENABLED'], '1')
+            self.assertEqual(env['FAMSCRIBE_DEMO_RAZORPAY_ENABLED'], '1')
+            self.assertEqual(env['RAZORPAY_WEBHOOK_SECRET'], '')
+
     def test_database_readiness_does_not_hide_a_broken_signin_page(self):
         ready_response = MagicMock()
         ready_response.__enter__.return_value.status = 200

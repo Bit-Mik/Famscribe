@@ -1,4 +1,7 @@
 {% extends "dashboard_base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'common/css/product_uploads.css' %}">{% endblock %}
+{% block extra_scripts %}<script src="{% static 'common/js/product_uploads.js' %}" defer></script>{% endblock %}
 
 {% block title %}Manage Products — Famscribe Dashboard{% endblock %}
 {% block dashboard_title %}Digital Products{% endblock %}
@@ -7,7 +10,7 @@
 {% endblock %}
 
 {% block content %}
-{% if form.errors %}<div class="p-4 mb-4 border rounded-lg" role="alert">{{ form.errors }}</div>{% endif %}
+{{ upload_policy|json_script:"product-upload-policy" }}
 <!-- Top Header & Action -->
 <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
     <div>
@@ -65,34 +68,34 @@
         </div>
         {% endfor %}
     {% else %}
-        <div class="col-span-1 md:col-span-2 lg:col-span-3 p-12 border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl text-center bg-zinc-50 dark:bg-zinc-900/20">
+        <div data-upload-launch role="button" tabindex="0" aria-label="Upload your first digital product" class="col-span-1 md:col-span-2 lg:col-span-3 cursor-pointer p-12 border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl text-center bg-zinc-50 dark:bg-zinc-900/20">
             <div class="w-12 h-12 bg-zinc-100 dark:bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg class="w-6 h-6 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
             </div>
-            <p class="text-zinc-900 dark:text-zinc-100 font-semibold text-[15px]">No Products Yet</p>
-            <p class="text-zinc-500 dark:text-zinc-400 text-[13px] mt-1">Start selling PDFs, videos, or zip files to your audience.</p>
+            <p class="text-zinc-900 dark:text-zinc-100 font-semibold text-[15px]">Drop your first digital product here</p>
+            <p class="text-zinc-500 dark:text-zinc-400 text-[13px] mt-1">Choose a file or drag one here to start. Images, documents, ZIP, video and audio are welcome.</p>
         </div>
     {% endif %}
 </div>
 
 <!-- Add Product Modal -->
-<div id="product-modal-backdrop" class="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm z-50 hidden opacity-0 transition-opacity duration-300 flex items-center justify-center p-4">
-    <div id="product-modal" class="bg-white dark:bg-zinc-950 w-full max-w-5xl rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 transform scale-95 opacity-0 transition-all duration-300 overflow-hidden flex flex-col max-h-[90vh]">
+<div id="product-modal-backdrop" class="fixed inset-0 bg-zinc-900/40 dark:bg-black/60 backdrop-blur-sm z-50 {% if not form.errors %}hidden opacity-0{% endif %} transition-opacity duration-300 flex items-center justify-center p-4">
+    <div id="product-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title" class="bg-white dark:bg-zinc-950 w-full max-w-5xl rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 transform {% if not form.errors %}scale-95 opacity-0{% endif %} transition-all duration-300 overflow-hidden flex flex-col max-h-[90vh]">
         
         <!-- Modal Header -->
         <div class="flex justify-between items-center p-5 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
             <div>
-                <h3 class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">New Digital Product</h3>
+                <h3 id="product-modal-title" class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">New Digital Product</h3>
                 <p class="text-[13px] text-zinc-500 mt-0.5">Upload a file to sell to your audience.</p>
             </div>
-            <button onclick="closeProductModal()" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors">
+            <button type="button" aria-label="Close product form" onclick="closeProductModal()" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
 
         <!-- Modal Body (Split Layout) -->
-        <form id="product-form" method="POST" enctype="multipart/form-data" class="flex flex-col flex-1 overflow-hidden">
-            {% csrf_token %}
+        <form id="product-form" data-product-form data-live-validation method="POST" enctype="multipart/form-data" class="flex flex-col flex-1 overflow-hidden">
+            {% csrf_token %}{% include 'common/form_field_metadata.html' %}
             
             <div class="overflow-y-auto custom-scrollbar flex flex-col md:flex-row flex-1">
                 <!-- Left Column: Media & Files -->
@@ -101,26 +104,14 @@
                     
                     <div class="flex flex-col flex-1 justify-between gap-5">
                         <!-- Digital File -->
-                        <div class="p-5 border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl bg-zinc-50 dark:bg-zinc-900/50 flex-1 flex flex-col justify-center">
-                            <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Digital File (The Download)</label>
-                            <p class="text-[11px] text-zinc-500 mb-4">This is the actual file (Zip, PDF, Video) buyers will receive.</p>
-                            <input type="file" name="digital_file" required class="block w-full text-sm text-zinc-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-zinc-200 file:text-zinc-700 hover:file:bg-zinc-300 dark:file:bg-zinc-800 dark:file:text-zinc-300 dark:hover:file:bg-zinc-700 cursor-pointer">
-                        </div>
+                        {% include 'products/includes/upload_field.html' with field=form.digital_file digital=True heading='Digital file' %}
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 shrink-0">
                             <!-- Cover Image -->
-                            <div class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-950/50">
-                                <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Cover Image</label>
-                                <p class="text-[11px] text-zinc-500 mb-3">Public image for this product.</p>
-                                <input type="file" name="cover_image" accept="image/*" class="block w-full text-sm text-zinc-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-[12px] file:font-semibold file:bg-zinc-200 file:text-zinc-700 hover:file:bg-zinc-300 dark:file:bg-zinc-800 dark:file:text-zinc-300 dark:hover:file:bg-zinc-700 cursor-pointer">
-                            </div>
+                            {% include 'products/includes/upload_field.html' with field=form.cover_image heading='Cover image' %}
 
                             <!-- Preview Image -->
-                            <div class="p-4 border border-zinc-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-950/50">
-                                <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Sneak Peek</label>
-                                <p class="text-[11px] text-zinc-500 mb-3">Blurred out to non-buyers.</p>
-                                <input type="file" name="preview_image" accept="image/*" class="block w-full text-sm text-zinc-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-[12px] file:font-semibold file:bg-zinc-200 file:text-zinc-700 hover:file:bg-zinc-300 dark:file:bg-zinc-800 dark:file:text-zinc-300 dark:hover:file:bg-zinc-700 cursor-pointer">
-                            </div>
+                            {% include 'products/includes/upload_field.html' with field=form.preview_image heading='Sneak peek' %}
                         </div>
                     </div>
                 </div>
@@ -130,29 +121,32 @@
                     <h4 class="text-[14px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Product Details</h4>
                     
                     <div>
-                        <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Product Title</label>
-                        <input type="text" name="title" required class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 text-[14px] outline-none">
+                        <label for="id_title" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Product Title</label>
+                        <input type="text" id="id_title" name="title" value="{{ form.title.value|default_if_none:'' }}" maxlength="150" required class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 text-[14px] outline-none">
+                        <p data-field-error class="field-error">{{ form.title.errors|join:" " }}</p>
                     </div>
 
                     <div>
-                        <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Description</label>
-                        <textarea name="description" rows="4" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 text-[14px] outline-none resize-none"></textarea>
+                        <label for="id_description" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Description</label>
+                        <textarea id="id_description" name="description" rows="4" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 text-[14px] outline-none resize-none">{{ form.description.value|default_if_none:'' }}</textarea>
                     </div>
 
                     <div>
-                        <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Price (₹)</label>
-                        <input type="number" name="price_in_inr" placeholder="49" min="0" step="0.01" required class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 text-[14px] outline-none">
-                        <p class="text-[11px] text-zinc-500 mt-1">Minimum price is ₹49.</p>
+                        <label for="id_price_in_inr" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-1">Price (₹)</label>
+                        <input type="text" inputmode="decimal" data-product-price id="id_price_in_inr" name="price_in_inr" value="{{ form.price_in_inr.value|default_if_none:'' }}" placeholder="{{ minimum_paid_price }}" required class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 text-[14px] outline-none">
+                        <p data-field-error class="field-error">{{ form.price_in_inr.errors|join:" " }}</p>
+                        <p class="text-[11px] text-zinc-500 mt-1">Use 0 for free, or ₹{{ minimum_paid_price }} or more for a paid product.</p>
                     </div>
                 </div>
             </div>
 
+            <p data-product-form-error role="alert" class="field-error px-6">{{ form.non_field_errors|join:" " }}</p>
             <!-- Modal Footer (Inside form) -->
             <div class="p-5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/30 flex justify-end gap-3 shrink-0">
                 <button type="button" onclick="closeProductModal()" class="px-5 py-2.5 text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 rounded-md transition-colors">
                     Cancel
                 </button>
-                <button type="submit" class="px-6 py-2.5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-md font-bold text-[13px] hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm">
+                <button type="submit" data-product-submit class="px-6 py-2.5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-md font-bold text-[13px] hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm">
                     Create Product
                 </button>
             </div>
@@ -177,40 +171,6 @@
 }
 </style>
 
-<script>
-    window.openProductModal = function() {
-        const modalBackdrop = document.getElementById('product-modal-backdrop');
-        const modal = document.getElementById('product-modal');
-        if (!modalBackdrop || !modal) return;
-        
-        modalBackdrop.classList.remove('hidden');
-        void modalBackdrop.offsetWidth;
-        modalBackdrop.classList.remove('opacity-0');
-        modal.classList.remove('scale-95', 'opacity-0');
-        document.body.style.overflow = 'hidden';
-    };
 
-    window.closeProductModal = function() {
-        const modalBackdrop = document.getElementById('product-modal-backdrop');
-        const modal = document.getElementById('product-modal');
-        if (!modalBackdrop || !modal) return;
-
-        modalBackdrop.classList.add('opacity-0');
-        modal.classList.add('scale-95', 'opacity-0');
-        setTimeout(() => {
-            modalBackdrop.classList.add('hidden');
-            document.body.style.overflow = '';
-        }, 300);
-    };
-
-    // Since we can't reliably attach a global event listener safely in an HTMX swap without duplication,
-    // we attach it directly when the modal is opened, or attach it to document safely.
-    document.addEventListener('click', (e) => {
-        const modalBackdrop = document.getElementById('product-modal-backdrop');
-        if (modalBackdrop && e.target === modalBackdrop) {
-            closeProductModal();
-        }
-    });
-</script>
 {% include 'pagination.html' %}
 {% endblock %}

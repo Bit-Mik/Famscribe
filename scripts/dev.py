@@ -46,7 +46,9 @@ def interpreter():
     return str(executable)
 
 
-def environment(mode, port, directory=None, google_config=None, auth0_config=None):
+def environment(
+    mode, port, directory=None, google_config=None, auth0_config=None, razorpay_test_config=None
+):
     env = dict(os.environ)
     env['PYTHONUNBUFFERED'] = '1'
     if mode == 'demo':
@@ -57,6 +59,7 @@ def environment(mode, port, directory=None, google_config=None, auth0_config=Non
         )
         env['FAMSCRIBE_DEMO_GOOGLE_ENABLED'] = ''
         env['FAMSCRIBE_DEMO_AUTH0_ENABLED'] = ''
+        env['FAMSCRIBE_DEMO_RAZORPAY_ENABLED'] = ''
     else:
         env['DJANGO_SETTINGS_MODULE'] = 'famscribe_project.settings'
         # Configuration checks below reject production mode before starting runserver.
@@ -93,6 +96,24 @@ def environment(mode, port, directory=None, google_config=None, auth0_config=Non
                 raise RuntimeError(f'Configure {key} in the private Auth0 configuration file.')
             env[key] = values[key]
         env['FAMSCRIBE_DEMO_AUTH0_ENABLED'] = '1'
+    if razorpay_test_config:
+        if mode != 'demo':
+            raise RuntimeError('--razorpay-test-config is for the isolated demo only.')
+        from dotenv import dotenv_values
+
+        path = Path(razorpay_test_config)
+        if not path.is_file():
+            raise RuntimeError('Razorpay test configuration file was not found.')
+        values = dotenv_values(path)
+        for key in ('RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET'):
+            if not values.get(key):
+                raise RuntimeError(f'Configure {key} in the private Razorpay configuration file.')
+            env[key] = values[key]
+        if not env['RAZORPAY_KEY_ID'].startswith('rzp_test_'):
+            raise RuntimeError('The demo accepts only Razorpay test keys (rzp_test_).')
+        env['RAZORPAY_WEBHOOK_SECRET'] = values.get('RAZORPAY_WEBHOOK_SECRET') or ''
+        # Never import payout, storage, database or unrelated credentials from this file.
+        env['FAMSCRIBE_DEMO_RAZORPAY_ENABLED'] = '1'
     return env
 
 
@@ -176,8 +197,10 @@ def state_lock():
             fcntl.flock(lock, fcntl.LOCK_UN)
 
 
-def preflight(mode, port, directory, google_config=None, auth0_config=None):
-    env = environment(mode, port, directory, google_config, auth0_config)
+def preflight(
+    mode, port, directory, google_config=None, auth0_config=None, razorpay_test_config=None
+):
+    env = environment(mode, port, directory, google_config, auth0_config, razorpay_test_config)
     check = 'from django.conf import settings; assert not settings.IS_PRODUCTION, "Use Gunicorn for production, not the local runner."'
     subprocess.run(
         [interpreter(), str(ROOT / 'manage.py'), 'shell', '-c', check],
@@ -229,6 +252,7 @@ def start(args):
             directory,
             getattr(args, 'google_config', None),
             getattr(args, 'auth0_config', None),
+            getattr(args, 'razorpay_test_config', None),
         )
         instance = secrets.token_hex(16)
         env['FAMSCRIBE_DEV_INSTANCE'] = instance
@@ -263,6 +287,8 @@ def start(args):
                 if directory:
                     print(f'Demo login details: {directory / "credentials.json"}')
                     print(f'Demo sign-in emails: {directory / "emails"}')
+                if getattr(args, 'razorpay_test_config', None):
+                    print('Razorpay test checkout enabled; no real money is charged.')
                 print(f'Log: {LOG_FILE}')
                 return
             time.sleep(0.25)
@@ -307,6 +333,11 @@ def main(argv=None):
         '--auth0-config',
         type=Path,
         help='Opt into Auth0 using only its three keys from this private file.',
+    )
+    launch.add_argument(
+        '--razorpay-test-config',
+        type=Path,
+        help='Enable Razorpay test checkout using only checkout keys from this private file.',
     )
     actions.add_parser('stop', help='Stop only the server created by this runner.')
     actions.add_parser('status', help='Show process and readiness status.')

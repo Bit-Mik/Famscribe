@@ -109,6 +109,105 @@ class CheckoutRenewalTests(ProjectTestCase):
         self.assertFalse(WalletSubscription.objects.get().enabled)
         self.assertEqual(Transaction.objects.count(), 1)
 
+    def test_wallet_cancellation_while_checkout_is_pending_survives_later_capture(self):
+        self.assertEqual(self.checkout().status_code, 200)
+        txn = Transaction.objects.get()
+        response = self.client.post(
+            reverse('wallet:subscription', args=[self.tier.pk]), {'enabled': 'no'}
+        )
+        self.assertRedirects(response, reverse('wallet:home'), fetch_redirect_response=False)
+        self.capture(txn)
+        sub = WalletSubscription.objects.get()
+        self.assertFalse(sub.enabled)
+        self.assertGreater(sub.consent_at, txn.wallet_renewal_consent_at)
+        self.assertIsNone(txn.membership_period.revoked_at)
+        txn.refresh_from_db()
+        self.assertIsNotNone(txn.wallet_renewal_processed_at)
+
+    def test_ending_access_while_checkout_is_pending_keeps_renewal_off_after_capture(self):
+        self.assertEqual(self.checkout().status_code, 200)
+        txn = Transaction.objects.get()
+        response = self.client.post(reverse('accounts:cancel_membership', args=[self.tier.pk]))
+        self.assertRedirects(
+            response, reverse('accounts:buyer_settings'), fetch_redirect_response=False
+        )
+        self.capture(txn)
+        sub = WalletSubscription.objects.get()
+        self.assertFalse(sub.enabled)
+        self.assertGreater(sub.consent_at, txn.wallet_renewal_consent_at)
+
+    def test_cancellation_before_the_pending_transaction_exists_records_the_newer_choice(self):
+        self.signin()
+        old_consent = timezone.now()
+        wallet.set_subscription(self.email, self.tier, False)
+        sub = WalletSubscription.objects.filter(wallet__buyer__email=self.email).first()
+        self.assertIsNotNone(sub)
+        self.assertFalse(sub.enabled)
+        txn = self.txn(
+            tier=self.tier,
+            gateway_transaction_id='order_delayed_fixture',
+            wallet_renewal_consent_at=old_consent,
+        )
+        self.capture(txn)
+        sub.refresh_from_db()
+        self.assertFalse(sub.enabled)
+
+    def test_new_checkout_consent_after_cancellation_can_enable_renewal(self):
+        self.signin()
+        wallet.set_subscription(self.email, self.tier, False)
+        self.assertEqual(self.checkout().status_code, 200)
+        txn = Transaction.objects.get()
+        self.capture(txn)
+        sub = WalletSubscription.objects.get()
+        self.assertTrue(sub.enabled)
+        self.assertEqual(sub.consent_at, txn.wallet_renewal_consent_at)
+
+    def test_access_cancellation_with_wallet_disabled_survives_later_activation(self):
+        self.assertEqual(self.checkout().status_code, 200)
+        txn = Transaction.objects.get()
+        with override_settings(WALLET_ENABLED=False):
+            response = self.client.post(reverse('accounts:cancel_membership', args=[self.tier.pk]))
+        self.assertRedirects(
+            response, reverse('accounts:buyer_settings'), fetch_redirect_response=False
+        )
+        self.capture(txn)
+        self.assertFalse(WalletSubscription.objects.get().enabled)
+
+    def test_other_buyers_cancellation_does_not_withdraw_the_pending_buyers_consent(self):
+        self.assertEqual(self.checkout().status_code, 200)
+        txn = Transaction.objects.get()
+        self.signin('other-buyer@example.test')
+        self.client.post(reverse('accounts:cancel_membership', args=[self.tier.pk]))
+        self.capture(txn)
+        self.assertTrue(
+            WalletSubscription.objects.get(wallet__buyer__email=self.email, tier=self.tier).enabled
+        )
+
+    def test_cancelling_an_existing_subscription_preserves_its_price_and_due_date(self):
+        self.assertEqual(self.checkout().status_code, 200)
+        self.capture(Transaction.objects.get())
+        sub = WalletSubscription.objects.get()
+        original_price, original_due = sub.authorised_price_paise, sub.next_due_at
+        wallet.set_subscription(self.email, self.tier, False)
+        sub.refresh_from_db()
+        self.assertFalse(sub.enabled)
+        self.assertEqual(sub.authorised_price_paise, original_price)
+        self.assertEqual(sub.next_due_at, original_due)
+
+    def test_wallet_validation_failure_is_reported_without_partially_ending_access(self):
+        self.assertEqual(self.checkout().status_code, 200)
+        txn = Transaction.objects.get()
+        self.capture(txn)
+        current_wallet = wallet.wallet_for(self.email)
+        current_wallet.is_demo = False
+        current_wallet.save(update_fields=['is_demo'])
+        response = self.client.post(reverse('accounts:cancel_membership', args=[self.tier.pk]))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('error', response.json())
+        txn.membership_period.refresh_from_db()
+        self.assertIsNone(txn.membership_period.revoked_at)
+        self.assertTrue(WalletSubscription.objects.get().enabled)
+
     def test_worker_recovers_missed_activation_and_read_only_run_has_no_effect(self):
         self.checkout()
         txn = Transaction.objects.get()

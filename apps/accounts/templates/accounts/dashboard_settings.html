@@ -11,11 +11,10 @@
 {% endblock %}
 
 {% block content %}
-{% if form.errors %}<div class="p-4 mb-4 border rounded-lg" role="alert">{{ form.errors }}</div>{% endif %}
 <div class="max-w-4xl mx-auto space-y-10">
 
     <form method="POST" enctype="multipart/form-data" id="settings-form">
-        {% csrf_token %}
+        {% csrf_token %}{% include 'common/form_field_metadata.html' %}{{ form.non_field_errors }}
         
         <!-- SECTION: Basic Information -->
         <div class="border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/50 rounded-xl shadow-sm overflow-hidden mb-10">
@@ -28,77 +27,78 @@
                 <!-- Images Grid -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <!-- Profile Picture -->
-                    <div>
-                        <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-3">Profile Picture</label>
-                        <div class="flex items-center gap-5">
+                    <div class="min-w-0">
+                        <label for="id_profile_picture" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-3">Profile Picture</label>
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
                             <div class="w-24 h-24 rounded-full border-2 border-dashed border-zinc-300 dark:border-zinc-700 overflow-hidden relative bg-zinc-50 dark:bg-zinc-900 flex-shrink-0">
                                 {% if form.instance.profile_picture %}
-                                <img id="preview-avatar" src="{{ form.instance.profile_picture.url }}" class="w-full h-full object-cover">
+                                <img id="preview-avatar" alt="Profile picture preview" src="{{ form.instance.profile_picture.url }}" class="w-full h-full object-cover">
                                 {% else %}
-                                <img id="preview-avatar" src="" class="w-full h-full object-cover hidden">
+                                <img id="preview-avatar" alt="Profile picture preview" src="" class="w-full h-full object-cover hidden">
                                 <div id="placeholder-avatar" class="w-full h-full flex items-center justify-center text-zinc-400">
                                     <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg>
                                 </div>
                                 {% endif %}
                             </div>
-                            <div class="flex-1 flex flex-col gap-2 border-l border-zinc-200 dark:border-zinc-800 pl-4 py-1">
-                                <div class="flex gap-2">
-                                    <label class="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 text-[12px] font-semibold rounded cursor-pointer transition-colors border border-zinc-200 dark:border-zinc-700 shadow-sm">
-                                        Upload New
-                                        <input type="file" id="id_profile_picture" name="profile_picture" class="hidden" accept="image/*" onchange="triggerCropNew('avatar', this)">
-                                    </label>
+                            <div class="min-w-0 w-full sm:w-auto sm:flex-1 flex flex-col gap-2 sm:border-l border-zinc-200 dark:border-zinc-800 sm:pl-4 py-1">
+                                <div class="flex flex-wrap gap-2">
+                                    <div data-upload-control>
+                                        <button type="button" data-upload-picker aria-label="Upload new profile picture" onclick="document.getElementById('id_profile_picture').click()" class="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 text-[12px] font-semibold rounded cursor-pointer transition-colors border border-zinc-200 dark:border-zinc-700 shadow-sm">Upload New</button>
+                                        <input type="file" id="id_profile_picture" name="profile_picture" class="hidden" accept=".jpg,.jpeg,.png,.webp,.gif" data-upload-max-bytes="10485760" onchange="triggerCropNew('avatar', this)">
+                                    </div>
                                     
                                     {% if form.instance.profile_picture %}
-                                    <button type="button" onclick="triggerCropExisting('avatar', '{{ form.instance.profile_picture.url }}')" class="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 text-[12px] font-semibold rounded transition-colors border border-zinc-200 dark:border-zinc-700 shadow-sm flex items-center gap-1">
+                                    <button type="button" aria-label="Adjust profile picture" onclick="triggerCropExisting('avatar', '{{ form.instance.profile_picture.url|escapejs }}')" class="px-3 py-1.5 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 text-[12px] font-semibold rounded transition-colors border border-zinc-200 dark:border-zinc-700 shadow-sm flex items-center gap-1">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.304 4.828C14.896 4.237 15.86 4.237 16.452 4.828L19.172 7.548C19.763 8.14 19.763 9.104 19.172 9.696L7.304 21.564 3.033 22 3.469 17.729 15.337 5.861z"/></svg>
                                         Adjust
                                     </button>
                                     {% endif %}
                                 </div>
-                                <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Square image, at least 400x400px.</p>
+                                <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Square image, at least 400x400px. JPG, PNG, WebP or GIF, up to 10 MB.</p>
                             </div>
                         </div>
                     </div>
 
                     <!-- Banner Image -->
-                    <div>
-                        <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-3 flex items-center justify-between">
-                            Banner Image
-                            <div class="flex gap-2">
-                                <label class="px-2 py-1 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 text-[11px] font-semibold rounded cursor-pointer transition-colors border border-zinc-200 dark:border-zinc-700 shadow-sm">
-                                    Upload New
-                                    <input type="file" id="id_banner_image" name="banner_image" class="hidden" accept="image/*" onchange="triggerCropNew('banner', this)">
-                                </label>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                            <label for="id_banner_image" class="text-[13px] font-bold text-zinc-900 dark:text-zinc-100">Banner Image</label>
+                            <div class="flex flex-wrap gap-2">
+                                <div data-upload-control>
+                                    <button type="button" data-upload-picker aria-label="Upload new banner image" onclick="document.getElementById('id_banner_image').click()" class="px-2 py-1 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 text-[11px] font-semibold rounded cursor-pointer transition-colors border border-zinc-200 dark:border-zinc-700 shadow-sm">Upload New</button>
+                                    <input type="file" id="id_banner_image" name="banner_image" class="hidden" accept=".jpg,.jpeg,.png,.webp,.gif" data-upload-max-bytes="10485760" onchange="triggerCropNew('banner', this)">
+                                </div>
                                 {% if form.instance.banner_image %}
-                                <button type="button" onclick="triggerCropExisting('banner', '{{ form.instance.banner_image.url }}')" class="px-2 py-1 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 text-[11px] font-semibold rounded transition-colors border border-zinc-200 dark:border-zinc-700 shadow-sm flex items-center gap-1">
+                                <button type="button" aria-label="Adjust banner image" onclick="triggerCropExisting('banner', '{{ form.instance.banner_image.url|escapejs }}')" class="px-2 py-1 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 text-[11px] font-semibold rounded transition-colors border border-zinc-200 dark:border-zinc-700 shadow-sm flex items-center gap-1">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.304 4.828C14.896 4.237 15.86 4.237 16.452 4.828L19.172 7.548C19.763 8.14 19.763 9.104 19.172 9.696L7.304 21.564 3.033 22 3.469 17.729 15.337 5.861z"/></svg>
                                     Adjust
                                 </button>
                                 {% endif %}
                             </div>
-                        </label>
+                        </div>
                         <div class="w-full aspect-[3/1] rounded-lg border-2 border-dashed border-zinc-300 dark:border-zinc-700 overflow-hidden relative bg-zinc-50 dark:bg-zinc-900 group">
                             {% if form.instance.banner_image %}
-                            <img id="preview-banner" src="{{ form.instance.banner_image.url }}" class="w-full h-full object-cover">
+                            <img id="preview-banner" alt="Banner image preview" src="{{ form.instance.banner_image.url }}" class="w-full h-full object-cover">
                             {% else %}
-                            <img id="preview-banner" src="" class="w-full h-full object-cover hidden">
+                            <img id="preview-banner" alt="Banner image preview" src="" class="w-full h-full object-cover hidden">
                             <div id="placeholder-banner" class="w-full h-full flex flex-col items-center justify-center text-zinc-400 gap-2">
                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/></svg>
                                 <span class="text-[11px] font-medium">No Banner Image</span>
                             </div>
                             {% endif %}
                         </div>
+                        <p class="mt-2 text-[11px] text-zinc-500 dark:text-zinc-400">JPG, PNG, WebP or GIF, up to 10 MB.</p>
                     </div>
                 </div>
 
                 <!-- Text Fields -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Display Name</label>
-                        <input type="text" name="name" value="{{ form.name.value|default:'' }}" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
+                        <label for="id_name" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Display Name</label>
+                        <input type="text" id="id_name" name="name" value="{{ form.name.value|default:'' }}" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
                     </div>
                     <div>
-                        <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Your page address</label>
+                        <label for="id_slug" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Your page address</label>
                         <div class="flex">
                             <span class="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 text-[13px]">/creator/</span>
                             <input type="text" id="id_slug" name="slug" value="{{ form.slug.value|default:'' }}" class="min-w-0 flex-1 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-r-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 focus:outline-none transition-shadow text-[14px]">
@@ -110,8 +110,8 @@
                 </div>
 
                 <div>
-                    <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Bio</label>
-                    <textarea name="bio" rows="3" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none">{{ form.bio.value|default:'' }}</textarea>
+                    <label for="id_bio" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2">Bio</label>
+                    <textarea id="id_bio" name="bio" rows="3" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100 text-zinc-900 dark:text-zinc-100 py-2.5 px-3 focus:outline-none transition-shadow text-[14px] resize-none">{{ form.bio.value|default:'' }}</textarea>
                 </div>
             </div>
         </div>
@@ -126,38 +126,38 @@
             <div class="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-6">
                 <!-- Twitter -->
                 <div>
-                    <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2 flex items-center gap-2">
+                    <label for="id_twitter_url" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2 flex items-center gap-2">
                         <svg class="w-4 h-4 text-zinc-400" fill="currentColor" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 22.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
                         Twitter / X
                     </label>
-                    <input type="url" name="twitter_url" value="{{ form.twitter_url.value|default:'' }}" placeholder="https://twitter.com/username" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-[14px] py-2.5 px-3 focus:outline-none transition-shadow text-zinc-900 dark:text-zinc-100 placeholder-zinc-400">
+                    <input type="url" id="id_twitter_url" name="twitter_url" value="{{ form.twitter_url.value|default:'' }}" placeholder="https://twitter.com/username" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-[14px] py-2.5 px-3 focus:outline-none transition-shadow text-zinc-900 dark:text-zinc-100 placeholder-zinc-400">
                 </div>
 
                 <!-- Instagram -->
                 <div>
-                    <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2 flex items-center gap-2">
+                    <label for="id_instagram_url" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2 flex items-center gap-2">
                         <svg class="w-4 h-4 text-pink-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
                         Instagram
                     </label>
-                    <input type="url" name="instagram_url" value="{{ form.instagram_url.value|default:'' }}" placeholder="https://instagram.com/username" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-[14px] py-2.5 px-3 focus:outline-none transition-shadow text-zinc-900 dark:text-zinc-100 placeholder-zinc-400">
+                    <input type="url" id="id_instagram_url" name="instagram_url" value="{{ form.instagram_url.value|default:'' }}" placeholder="https://instagram.com/username" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-[14px] py-2.5 px-3 focus:outline-none transition-shadow text-zinc-900 dark:text-zinc-100 placeholder-zinc-400">
                 </div>
 
                 <!-- YouTube -->
                 <div>
-                    <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2 flex items-center gap-2">
+                    <label for="id_youtube_url" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2 flex items-center gap-2">
                         <svg class="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
                         YouTube
                     </label>
-                    <input type="url" name="youtube_url" value="{{ form.youtube_url.value|default:'' }}" placeholder="https://youtube.com/@channel" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-[14px] py-2.5 px-3 focus:outline-none transition-shadow text-zinc-900 dark:text-zinc-100 placeholder-zinc-400">
+                    <input type="url" id="id_youtube_url" name="youtube_url" value="{{ form.youtube_url.value|default:'' }}" placeholder="https://youtube.com/@channel" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-[14px] py-2.5 px-3 focus:outline-none transition-shadow text-zinc-900 dark:text-zinc-100 placeholder-zinc-400">
                 </div>
 
                 <!-- Website -->
                 <div>
-                    <label class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2 flex items-center gap-2">
+                    <label for="id_website_url" class="block text-[13px] font-bold text-zinc-900 dark:text-zinc-100 mb-2 flex items-center gap-2">
                         <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                         Website
                     </label>
-                    <input type="url" name="website_url" value="{{ form.website_url.value|default:'' }}" placeholder="https://yourwebsite.com" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-[14px] py-2.5 px-3 focus:outline-none transition-shadow text-zinc-900 dark:text-zinc-100 placeholder-zinc-400">
+                    <input type="url" id="id_website_url" name="website_url" value="{{ form.website_url.value|default:'' }}" placeholder="https://yourwebsite.com" class="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:border-zinc-900 dark:focus:border-zinc-100 focus:ring-1 text-[14px] py-2.5 px-3 focus:outline-none transition-shadow text-zinc-900 dark:text-zinc-100 placeholder-zinc-400">
                 </div>
             </div>
         </div>
@@ -185,23 +185,26 @@
 </div>
 
 <!-- Cropper Modal -->
-<div id="cropper-modal" class="fixed inset-0 bg-zinc-900/80 backdrop-blur-sm z-50 hidden opacity-0 transition-opacity duration-300 flex items-center justify-center p-4">
-    <div class="bg-white dark:bg-zinc-950 w-full max-w-3xl rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 flex flex-col overflow-hidden max-h-[90vh]">
+<div id="cropper-modal" data-modal-backdrop class="fixed inset-0 bg-zinc-900/80 backdrop-blur-sm z-50 hidden opacity-0 transition-opacity duration-300 flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="cropper-title" inert class="bg-white dark:bg-zinc-950 w-full max-w-3xl rounded-2xl shadow-2xl border border-zinc-200 dark:border-zinc-800 flex flex-col overflow-hidden max-h-[90dvh]">
         
-        <div class="flex justify-between items-center p-4 border-b border-zinc-200 dark:border-zinc-800">
-            <h3 class="text-[15px] font-bold text-zinc-900 dark:text-zinc-50">Crop Image</h3>
-            <button type="button" onclick="closeCropper(true)" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200">
+        <div class="shrink-0 flex justify-between items-center p-4 border-b border-zinc-200 dark:border-zinc-800">
+            <h3 id="cropper-title" class="text-[15px] font-bold text-zinc-900 dark:text-zinc-50">Crop Image</h3>
+            <button type="button" onclick="closeCropper()" aria-label="Close image cropper" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
 
-        <div class="p-4 bg-zinc-100 dark:bg-zinc-900 flex-1 min-h-[400px] flex items-center justify-center">
-            <img id="cropper-image" src="" class="max-w-full max-h-[60vh] object-contain">
+        <div id="cropper-preview" tabindex="0" role="group" aria-label="Image crop preview" aria-describedby="cropper-instructions" class="p-4 bg-zinc-100 dark:bg-zinc-900 flex-1 min-h-0 h-[50vh] flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-inset focus:ring-zinc-500">
+            <img id="cropper-image" alt="Selected image to crop" class="max-w-full max-h-[50vh] object-contain hidden">
         </div>
 
-        <div class="p-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 flex justify-end gap-3">
-            <button type="button" onclick="closeCropper(true)" class="px-5 py-2 text-[13px] font-bold text-zinc-700 dark:text-zinc-300 rounded-md hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors">Cancel</button>
-            <button type="button" onclick="applyCrop()" class="px-6 py-2 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-bold text-[13px] rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 shadow-sm">Apply Crop</button>
+        <div class="shrink-0 p-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
+            <p id="cropper-instructions" class="text-xs text-zinc-500 dark:text-zinc-400 mb-3">Drag to position the image. With the preview focused, use arrow keys to move and + or − to zoom.</p>
+            <div class="flex flex-wrap justify-end gap-3">
+            <button type="button" onclick="closeCropper()" class="px-5 py-2 text-[13px] font-bold text-zinc-700 dark:text-zinc-300 rounded-md hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors">Cancel</button>
+            <button id="apply-crop" type="button" onclick="applyCrop()" disabled class="px-6 py-2 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-bold text-[13px] rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 shadow-sm">Apply Crop</button>
+            </div>
         </div>
     </div>
 </div>
@@ -213,118 +216,150 @@
 <script src="{% static 'common/js/message_price.js' %}" defer></script>
 <script>
     let cropper = null;
-    let currentCropType = null; // 'avatar' or 'banner'
+    let currentCropType = null;
     let currentFileInput = null;
+    let cropRequest = 0;
+    let keepCropFile = false;
 
     const cropperModal = document.getElementById('cropper-modal');
     const cropperImage = document.getElementById('cropper-image');
+    const applyCropButton = document.getElementById('apply-crop');
 
-    function initCropperInstance(type) {
-        if (cropper) {
-            cropper.destroy();
-            cropper = null;
-        }
+    function cropFailure(message, request) {
+        if (request !== cropRequest) return;
+        const input = currentFileInput;
+        keepCropFile = true;
+        closeCropper();
+        input.setCustomValidity(message);
+        window.FamscribeValidation.validateField(input);
+    }
 
-        cropperImage.onload = function() {
-            showCropperModal();
-            setTimeout(() => {
-                cropper = new Cropper(cropperImage, {
-                    aspectRatio: type === 'avatar' ? 1 / 1 : 3 / 1,
-                    viewMode: 1,
-                    dragMode: 'move',
-                    autoCropArea: 1,
-                    restore: false,
-                    guides: true,
-                    center: true,
-                    highlight: false,
-                    cropBoxMovable: true,
-                    cropBoxResizable: true,
-                    toggleDragModeOnDblclick: false,
-                });
-            }, 50);
+    function initCropperInstance(type, input, keepFile) {
+        currentCropType = type;
+        currentFileInput = input;
+        keepCropFile = keepFile;
+        const request = ++cropRequest;
+        applyCropButton.disabled = true;
+        cropperImage.classList.add('hidden');
+        cropperImage.removeAttribute('src');
+        cropperImage.onload = () => {
+            if (request !== cropRequest) return;
+            cropperImage.classList.remove('hidden');
+            cropper = new Cropper(cropperImage, {
+                aspectRatio: type === 'avatar' ? 1 : 3,
+                viewMode: 1,
+                dragMode: 'move',
+                autoCropArea: 1,
+                restore: false,
+                guides: true,
+                center: true,
+                highlight: false,
+                cropBoxMovable: true,
+                cropBoxResizable: true,
+                toggleDragModeOnDblclick: false,
+                ready() {
+                    if (request === cropRequest) applyCropButton.disabled = false;
+                },
+            });
         };
+        cropperImage.onerror = () => cropFailure('This image could not be read. Choose a valid JPG, PNG, WebP or GIF.', request);
+        window.FamscribeDialogs.open(cropperModal);
+        return request;
     }
 
     function triggerCropNew(type, inputElement) {
-        if (!inputElement.files || inputElement.files.length === 0) return;
-        currentCropType = type;
-        currentFileInput = inputElement;
-        
-        const file = inputElement.files[0];
+        inputElement.setCustomValidity('');
+        if (!window.FamscribeValidation.validateField(inputElement) || !inputElement.files.length) return;
+        const request = initCropperInstance(type, inputElement, false);
         const reader = new FileReader();
-        
-        reader.onload = function(e) {
-            initCropperInstance(type);
-            cropperImage.src = e.target.result;
+        reader.onload = (event) => {
+            if (request === cropRequest) cropperImage.src = event.target.result;
         };
-        
-        reader.readAsDataURL(file);
+        reader.onerror = () => cropFailure('The file could not be opened. Choose the image again.', request);
+        try {
+            reader.readAsDataURL(inputElement.files[0]);
+        } catch (_) {
+            cropFailure('The file could not be opened. Choose the image again.', request);
+        }
     }
 
     function triggerCropExisting(type, imageUrl) {
-        currentCropType = type;
-        // The file input to populate when they save
-        currentFileInput = document.getElementById(type === 'avatar' ? 'id_profile_picture' : 'id_banner_image');
-        
-        initCropperInstance(type);
-        // Force crossOrigin to anonymous to avoid tainted canvas if hosted elsewhere (usually fine locally)
-        cropperImage.crossOrigin = "anonymous";
+        const input = document.getElementById(type === 'avatar' ? 'id_profile_picture' : 'id_banner_image');
+        initCropperInstance(type, input, true);
+        cropperImage.crossOrigin = 'anonymous';
         cropperImage.src = imageUrl;
     }
 
-    function showCropperModal() {
-        cropperModal.classList.remove('hidden');
-        void cropperModal.offsetWidth;
-        cropperModal.classList.remove('opacity-0');
-        document.body.style.overflow = 'hidden';
+    function closeCropper() {
+        window.FamscribeDialogs.close(cropperModal);
     }
 
-    function closeCropper(isCancel = false) {
-        cropperModal.classList.add('opacity-0');
-        setTimeout(() => {
-            cropperModal.classList.add('hidden');
-            document.body.style.overflow = '';
-            if (cropper) cropper.destroy();
-            // Reset input only if user explicitly canceled
-            if (isCancel && currentFileInput) {
-                currentFileInput.value = '';
-            }
-        }, 300);
-    }
+    cropperModal.addEventListener('famscribe:dialog-close', () => {
+        cropRequest++;
+        if (cropper) cropper.destroy();
+        cropper = null;
+        cropperImage.onload = null;
+        cropperImage.onerror = null;
+        cropperImage.removeAttribute('src');
+        applyCropButton.disabled = true;
+        if (!keepCropFile && currentFileInput) {
+            currentFileInput.value = '';
+            currentFileInput.setCustomValidity('');
+            window.FamscribeValidation.validateField(currentFileInput);
+        }
+        currentFileInput = null;
+    });
+
+    document.getElementById('cropper-preview').addEventListener('keydown', (event) => {
+        if (!cropper) return;
+        const movement = {ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10]}[event.key];
+        if (movement) {
+            event.preventDefault();
+            cropper.move(...movement);
+        } else if (['+', '=', '-'].includes(event.key)) {
+            event.preventDefault();
+            cropper.zoom(event.key === '-' ? -0.1 : 0.1);
+        }
+    });
 
     function applyCrop() {
-        if (!cropper) return;
-        
-        // Get cropped canvas
-        const canvas = cropper.getCroppedCanvas({
-            width: currentCropType === 'avatar' ? 400 : 1200,
-            height: currentCropType === 'avatar' ? 400 : 400,
-        });
-
-        // Convert canvas to Blob
-        canvas.toBlob((blob) => {
-            // Update the preview image
-            const previewId = currentCropType === 'avatar' ? 'preview-avatar' : 'preview-banner';
-            const placeholderId = currentCropType === 'avatar' ? 'placeholder-avatar' : 'placeholder-banner';
-            
-            const previewImg = document.getElementById(previewId);
-            const placeholder = document.getElementById(placeholderId);
-            
-            previewImg.src = URL.createObjectURL(blob);
-            previewImg.classList.remove('hidden');
-            if (placeholder) placeholder.classList.add('hidden');
-
-            // Inject the blob into the file input using DataTransfer
-            const file = new File([blob], currentCropType + "_cropped.jpg", {
-                type: "image/jpeg",
-                lastModified: new Date().getTime()
+        if (!cropper || applyCropButton.disabled) return;
+        applyCropButton.disabled = true;
+        const request = cropRequest;
+        const type = currentCropType;
+        const input = currentFileInput;
+        try {
+            const canvas = cropper.getCroppedCanvas({
+                width: type === 'avatar' ? 400 : 1200,
+                height: 400,
             });
-            const container = new DataTransfer();
-            container.items.add(file);
-            currentFileInput.files = container.files;
-
-            closeCropper();
-        }, 'image/jpeg', 0.9);
+            if (!canvas) throw new Error('No cropped image.');
+            canvas.toBlob((blob) => {
+                if (request !== cropRequest) return;
+                if (!blob) {
+                    cropFailure('The crop could not be saved. Choose the image again.', request);
+                    return;
+                }
+                try {
+                    const container = new DataTransfer();
+                    container.items.add(new File([blob], type + '_cropped.jpg', {type: 'image/jpeg'}));
+                    input.files = container.files;
+                    input.setCustomValidity('');
+                    window.FamscribeValidation.validateField(input);
+                    const preview = document.getElementById('preview-' + type);
+                    if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+                    preview.src = URL.createObjectURL(blob);
+                    preview.classList.remove('hidden');
+                    document.getElementById('placeholder-' + type)?.classList.add('hidden');
+                    keepCropFile = true;
+                    closeCropper();
+                } catch (_) {
+                    cropFailure('The crop could not be saved. Choose the image again.', request);
+                }
+            }, 'image/jpeg', 0.9);
+        } catch (_) {
+            cropFailure('The crop could not be saved. Choose the image again.', request);
+        }
     }
 
     // ── Live Slug / Username Availability Checker ──────────────

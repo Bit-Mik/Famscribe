@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Dashboard — Famscribe{% endblock %}</title>
+    {% include 'common/brand_icons.html' %}
 
     <!-- ── Prevent FOUC: Apply saved theme BEFORE render ─────── -->
     <script src="{% static 'common/js/theme_init.js' %}"></script>
@@ -13,6 +14,8 @@
     <script src="{% static 'common/js/htmx.min.js' %}"></script>
 
     <link rel="stylesheet" href="{% static 'common/css/tailwind.css' %}">
+    <link rel="stylesheet" href="{% static 'common/css/field_validation.css' %}">
+    <link rel="stylesheet" href="{% static 'common/css/notifications.css' %}">
 
     <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,8 +36,8 @@
             
             <!-- Left: Logo & Context -->
             <div class="flex items-center gap-3 min-w-0">
-                <a href="{% if account_view == 'member' %}{% url 'accounts:buyer_settings' %}{% else %}{% url 'analytics:dashboard_root' %}{% endif %}" class="font-bold tracking-tight text-lg text-zinc-900 dark:text-zinc-100 hover:opacity-80 transition-opacity">
-                    famscribe
+                <a href="{% if account_view == 'member' %}{% url 'accounts:buyer_settings' %}{% else %}{% url 'analytics:dashboard_root' %}{% endif %}" class="inline-flex shrink-0 hover:opacity-80 transition-opacity">
+                    {% include 'common/brand_wordmark.html' %}
                 </a>
                 <span class="text-zinc-300 dark:text-zinc-700">/</span>
                 <span data-dashboard-context title="{{ dashboard_page_label }}" aria-current="page" class="truncate text-xs font-semibold text-zinc-500 dark:text-zinc-400">{{ dashboard_page_label }}</span>
@@ -87,6 +90,7 @@
 
     <!-- Main Content Area: Clean & Uncluttered -->
     <main class="flex-1 w-full max-w-7xl mx-auto p-5 md:py-8">
+        {% include 'common/test_checkout_notice.html' %}
         {% if user.creator_profile.suspended_at %}<p role="alert" class="border border-amber-200 dark:border-amber-800 rounded-xl p-4 mb-5">Your creator page is suspended: {{ user.creator_profile.suspension_reason }} <a class="underline" href="{% url 'support' %}">Contact support</a></p>{% endif %}
         
         <!-- Flash alerts / Messages -->
@@ -109,6 +113,8 @@
         </div>
     </main>
 
+    {% include 'common/form_validation.html' %}
+    {% include 'common/notifications.html' %}
     {% block extra_scripts %}{% endblock %}
 
     <!-- Theme Toggle & Dropdown Scripts -->
