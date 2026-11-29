@@ -63,7 +63,7 @@
     {% block extra_head %}{% endblock %}
 </head>
 
-<body class="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 antialiased font-sans min-h-screen {% block body_layout %}{% endblock %}">
+<body class="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 antialiased font-sans min-h-screen supports-[height:100dvh]:min-h-dvh flex flex-col">
 
     {% if not embed %}
     <!-- ═══════════════════════════════════════════════════════
@@ -117,7 +117,7 @@
     {% endif %}
 
     <!-- ── Main Content ─────────────────────────────────────── -->
-    <main class="max-w-7xl mx-auto px-5 {% block main_layout %}py-10{% endblock %}">
+    <main class="flex-1 w-full max-w-7xl mx-auto px-5 {% block main_layout %}py-10{% endblock %}">
         {% include 'common/test_checkout_notice.html' %}
         {% if messages %}<div class="space-y-2 mb-5 {% block message_layout %}{% endblock %}" role="status">{% for message in messages %}<p class="p-3 border rounded-lg text-sm">{{ message }}</p>{% endfor %}</div>{% endif %}
         {% block content %}{% endblock %}
@@ -125,7 +125,7 @@
 
     {% if not embed %}
     <!-- ── Footer ───────────────────────────────────────────── -->
-    <footer class="border-t border-zinc-100 dark:border-zinc-900 {% block footer_layout %}mt-16{% endblock %}">
+    <footer class="shrink-0 border-t border-zinc-100 dark:border-zinc-900 {% block footer_layout %}mt-16{% endblock %}">
         <div class="max-w-5xl mx-auto px-5 py-8 text-center">
             <div class="flex items-center justify-center gap-2 text-xs text-zinc-400 dark:text-zinc-600">
                 <span>Powered by</span>

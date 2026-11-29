@@ -14,6 +14,25 @@ test.beforeEach(async ({ page }, info) => {
     );
 });
 
+test('the footer reaches the viewport bottom and follows overflowing content', async ({ page }) => {
+    await page.goto('/creator/auth/password-reset/done/');
+    await expect(page.getByRole('heading', { name: 'Password recovery' })).toBeVisible();
+    const footer = page.getByRole('contentinfo');
+    const viewportGap = () =>
+        footer.evaluate((element) => element.getBoundingClientRect().bottom - innerHeight);
+    expect(Math.abs(await viewportGap())).toBeLessThan(1);
+
+    const main = page.getByRole('main');
+    await main.evaluate((element) => (element.style.minHeight = '150vh'));
+    const mainBounds = await main.boundingBox();
+    const footerBounds = await footer.boundingBox();
+    expect(footerBounds.y).toBeGreaterThanOrEqual(mainBounds.y + mainBounds.height);
+    expect(footerBounds.y).toBeGreaterThan(page.viewportSize().height);
+
+    await main.evaluate((element) => element.style.removeProperty('min-height'));
+    expect(Math.abs(await viewportGap())).toBeLessThan(1);
+});
+
 async function scanPages(page, paths, info) {
     const problems = new Set();
     let currentPath;
