@@ -27,3 +27,8 @@ STORAGES = {
 }
 if DATABASES['default']['ENGINE'].endswith('sqlite3'):
     DATABASES['default']['TEST'] = {'NAME': '/tmp/famscribe-regression.sqlite3'}
+
+DATABASES['r2_budget'] = {
+    **DATABASES['default'],
+    'TEST': {'MIRROR': 'default'},
+}

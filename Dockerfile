@@ -9,7 +9,10 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir -r requirements.txt
 COPY . .
 COPY --from=assets /build/apps/common/static ./apps/common/static
 RUN SECRET_KEY=static-build-only python manage.py collectstatic --noinput --settings=famscribe_project.settings_assets \

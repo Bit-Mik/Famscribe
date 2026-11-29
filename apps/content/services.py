@@ -1,8 +1,6 @@
-from pathlib import Path
-
 from django.core.exceptions import ValidationError
 
-from apps.common.utils import IMAGE_EXTENSIONS, compress_image_to_webp, validate_post_file
+from apps.content.media import prepare_post_media
 from apps.content.models import Post
 from apps.payments.services import active_memberships
 
@@ -17,12 +15,7 @@ def save_post(creator, title, body, tier=None, media_file=None, post=None, publi
     if media_file is False:
         post.media_file = None
     elif media_file and not getattr(media_file, '_committed', False):
-        validate_post_file(media_file)
-        if Path(media_file.name).suffix.lower() in IMAGE_EXTENSIONS:
-            media_file = compress_image_to_webp(
-                media_file, watermark=f'famscribe.com/creator/{creator.slug}'
-            )
-        post.media_file = media_file
+        post.media_file = prepare_post_media(media_file, creator)
     post.full_clean()
     post.save()
     return post

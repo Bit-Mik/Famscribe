@@ -297,11 +297,14 @@ if USE_CLOUD_STORAGE:
 
     STORAGES = {
         'default': {
-            'BACKEND': 'apps.common.storage.PrivateS3Storage',
+            'BACKEND': 'apps.common.storage.BudgetedR2Storage',
             'OPTIONS': {
                 # R2 does not support every optional checksum sent by the AWS SDK.
                 'client_config': Config(
                     signature_version='s3v4',
+                    retries={'total_max_attempts': 1, 'mode': 'standard'},
+                    connect_timeout=5,
+                    read_timeout=15,
                     s3={'addressing_style': 'path'},
                     request_checksum_calculation='when_required',
                     response_checksum_validation='when_required',
@@ -417,6 +420,14 @@ elif os.environ.get('DB_ENGINE') == 'postgresql':
     }
 if IS_PRODUCTION and DATABASES['default']['ENGINE'].endswith('sqlite3'):
     raise ImproperlyConfigured('Use PostgreSQL in production.')
+
+if USE_CLOUD_STORAGE:
+    if DATABASES['default']['ENGINE'] != 'django.db.backends.postgresql':
+        raise ImproperlyConfigured('Cloud storage budgets require a shared PostgreSQL database.')
+    DATABASES['r2_budget'] = {
+        **DATABASES['default'],
+        'TEST': {'MIRROR': 'default'},
+    }
 
 if os.environ.get('TRUST_PROXY', 'False').lower() == 'true':
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

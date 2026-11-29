@@ -51,3 +51,16 @@ class SupportMessage(models.Model):
 
     class Meta:
         ordering = ['pk']
+
+
+class R2BucketBudget(models.Model):
+    bucket = models.CharField(max_length=512)
+    verified_empty = models.BooleanField(default=False)
+    stored_bytes = models.PositiveBigIntegerField(default=0)
+    operations_by_day = models.JSONField(default=dict)
+
+
+class R2StoredObject(models.Model):
+    key = models.CharField(max_length=1024, primary_key=True)
+    size = models.PositiveBigIntegerField()
+    confirmed = models.BooleanField(default=False)

@@ -1,7 +1,14 @@
+import json
+import shutil
+import subprocess
 from datetime import timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import skipUnless
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models.deletion import ProtectedError
+from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
@@ -77,6 +84,102 @@ class ContentTests(ProjectTestCase):
         self.post.media_file.name = 'private/clip.webm'
         self.assertEqual(self.post.media_type, 'video/webm')
         self.assertFalse(self.post.media_is_image)
+
+    @skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg is required')
+    def test_post_video_is_smaller_and_served_privately_as_mp4(self):
+        with TemporaryDirectory() as folder:
+            source = Path(folder) / 'original.mov'
+            subprocess.run(
+                [
+                    'ffmpeg',
+                    '-v',
+                    'error',
+                    '-f',
+                    'lavfi',
+                    '-i',
+                    'testsrc2=size=1440x808:rate=24',
+                    '-f',
+                    'lavfi',
+                    '-i',
+                    'sine=frequency=440',
+                    '-t',
+                    '1',
+                    '-c:v',
+                    'libx264',
+                    '-preset',
+                    'ultrafast',
+                    '-crf',
+                    '0',
+                    '-threads',
+                    '1',
+                    '-c:a',
+                    'aac',
+                    str(source),
+                ],
+                check=True,
+                timeout=20,
+                capture_output=True,
+            )
+            original = source.read_bytes()
+            self.client.force_login(self.user)
+            response = self.client.post(
+                reverse('content:post_list'),
+                {
+                    'title': 'Optimized video',
+                    'body': 'Members only',
+                    'tier': self.tier.pk,
+                    'media_file': SimpleUploadedFile('original.mov', original),
+                },
+            )
+            self.assertEqual(response.status_code, 302)
+            post = Post.objects.get(title='Optimized video')
+            self.assertEqual(post.media_type, 'video/mp4')
+            response = self.client.get(post.media_file.url)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response['Content-Type'], 'video/mp4')
+            self.assertEqual(response['Cache-Control'], 'private, no-store')
+            compressed = b''.join(response.streaming_content)
+            self.assertLess(len(compressed), len(original))
+            target = Path(folder) / 'compressed.mp4'
+            target.write_bytes(compressed)
+            probe = subprocess.run(
+                [
+                    'ffprobe',
+                    '-v',
+                    'error',
+                    '-show_entries',
+                    'stream=codec_name,width,height:format=duration',
+                    '-of',
+                    'json',
+                    str(target),
+                ],
+                check=True,
+                timeout=5,
+                capture_output=True,
+            )
+            metadata = json.loads(probe.stdout)
+            video, audio = metadata['streams']
+            self.assertEqual(video['codec_name'], 'h264')
+            self.assertEqual(audio['codec_name'], 'aac')
+            self.assertLessEqual(max(video['width'], video['height']), 1280)
+            self.assertAlmostEqual(float(metadata['format']['duration']), 1, delta=0.1)
+            self.assertEqual(Client().get(post.media_file.url).status_code, 404)
+
+    @skipUnless(shutil.which('ffprobe'), 'FFprobe is required')
+    def test_signature_only_video_is_rejected_without_publishing_a_post(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse('content:post_list'),
+            {
+                'title': 'Invalid video',
+                'body': 'Draft',
+                'media_file': SimpleUploadedFile(
+                    'invalid.mp4', b'\x00\x00\x00\x18ftypisom\x00\x00\x00\x00isommp42'
+                ),
+            },
+        )
+        self.assertContains(response, 'The video could not be processed.')
+        self.assertFalse(Post.objects.filter(title='Invalid video').exists())
 
     def test_edit_form_retains_archived_gate(self):
         from apps.content.forms import PostForm

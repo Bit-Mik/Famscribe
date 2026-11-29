@@ -3,8 +3,10 @@
 import json
 
 from django.core.exceptions import ValidationError
+from django.http import HttpResponse, JsonResponse
 from django.utils.cache import add_never_cache_headers
 
+from apps.common.r2_budget import R2BudgetExceeded
 from apps.common.security import buyer_email
 
 
@@ -18,6 +20,17 @@ class PrivateResponseMiddleware:
         if not response.streaming and (request.user.is_authenticated or buyer_email(request)):
             add_never_cache_headers(response)
         return response
+
+    def process_exception(self, request, exception):
+        if isinstance(exception, R2BudgetExceeded):
+            message = str(exception)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                response = JsonResponse({'success': False, 'error': message}, status=503)
+            else:
+                response = HttpResponse(message, status=503, content_type='text/plain')
+            add_never_cache_headers(response)
+            return response
+        return None
 
 
 def request_data(request):

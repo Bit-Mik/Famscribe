@@ -77,7 +77,7 @@ Buyer identity comes from a consumed email verification token, never a submitted
 
 Uploads are stored in `private_media/`, with existing `media/` retained as a read-only legacy source. `/media/...` authorizes each file through its database owner and entitlement. KYC files are available only to their creator or authorized staff. Protected responses use private/no-store caching and attachment delivery where appropriate. Keep an R2 bucket private and disable public bucket URLs/custom domains. Do not configure Nginx/CDN/static servers to serve either upload directory directly. Public profile images and listing covers are authorized by the same application endpoint.
 
-Validate new upload size, extension and image/PDF/archive/video/audio signatures. Product creation and editing support drag-and-drop with field-level browser checks before saving; server checks remain authoritative. Digital product originals are preserved, including PNG, SVG, PDF, ZIP, MP4 and WAV. The product file limit is 100 MiB. Public covers and sneak-peek images accept JPG, PNG, WebP or GIF up to 10 MiB and are compressed to WebP; posts receive a watermark. SVG product files are parsed without entity/DTD expansion and delivered as protected attachments. Headers are format checks, not full media decoding or malware scanning. Existing uploads are preserved instead of rewritten. Archive tiers/products to retain posts and purchases. Closing a creator account disables sign-in and public listing while retaining financial records and purchased files.
+Validate new upload size, extension and image/PDF/archive/video/audio signatures. Product creation and editing support drag-and-drop with field-level browser checks before saving; server checks remain authoritative. Digital product originals are preserved, including PNG, SVG, PDF, ZIP, MP4 and WAV. The product file limit is 100 MiB. Displayed images such as avatars, banners, listing covers, previews and post images are compressed to WebP. Post images receive a watermark. New post videos (MP4, WebM or MOV, up to 50 MiB) are encoded before storage as H.264 MP4, up to 1280 pixels on the long edge and 30 frames per second. The app uses the result when it is smaller and keeps the original if it has embedded subtitles, artwork or alternate video tracks. Both WebP and video encoding can reduce fine detail. SVG product files are parsed without entity/DTD expansion and delivered as protected attachments. Headers are format checks, not full media decoding or malware scanning. Existing uploads are preserved instead of rewritten. Archive tiers/products to retain posts and purchases. Closing a creator account disables sign-in and public listing while retaining financial records and purchased files.
 
 The minimum paid price is ₹10 in development and ₹49 when `APP_ENV=production`; 0 remains free. `MIN_PAID_PRICE_PAISE` supplies the form, checkout and browser rules. Migration `products.0006` lowers the database floor to ₹10 without changing listing data, while production validation and checkout retain ₹49. Apply migrations before restarting an existing preview; production regression tests retain the ₹49 rule and separately exercise development pricing.
 
@@ -149,7 +149,7 @@ A provider timeout retains the reservation as processing. Retry with the same pr
 
 Use PostgreSQL and an HTTPS reverse proxy. Production reads only process/container environment: set `APP_ENV=production`, a long random `SECRET_KEY`, explicit `ALLOWED_HOSTS`, HTTPS `PUBLIC_BASE_URL`, PostgreSQL credentials, real SMTP/from-address, and enabled provider credentials/webhook secrets. `.env.example` documents all variables. Do not reuse the local `.env` wholesale. Only enable `TRUST_PROXY=True` when the proxy strips and sets `X-Forwarded-Proto` itself. The proxy must support secure cookies and must not serve uploads as static files.
 
-The Dockerfile builds pinned frontend assets and serves the Django application through Gunicorn and WhiteNoise as a nonroot user. `/health/live/` reports process liveness and `/health/ready/` checks database connectivity and shipped migrations, returning 503 if unavailable. Probes expose no diagnostics and bypass HTTPS redirects for internal container checks; other production routes require HTTPS. Application errors are logged as JSON without request bodies or local variables.
+The Dockerfile builds pinned frontend assets, includes FFmpeg for video compression, and serves the Django application through Gunicorn and WhiteNoise as a nonroot user. Native deployments need `ffmpeg` (with libx264 and AAC) and `ffprobe` on PATH. `/health/live/` reports process liveness and `/health/ready/` checks database connectivity and shipped migrations, returning 503 if unavailable. Probes expose no diagnostics and bypass HTTPS redirects for internal container checks; other production routes require HTTPS. Application errors are logged as JSON without request bodies or local variables.
 
 `compose.staging.yml` prepares local PostgreSQL staging with separate secrets, private upload volumes, Caddy local HTTPS at https://localhost:8443, and Mailpit at http://127.0.0.1:8025. Generate its credentials with `.venv/bin/python scripts/prepare_staging.py`; then follow `deploy/README.md`. Docker is absent in this workspace, so builds/staging smoke checks and PostgreSQL restoration have not run locally. SMTP to real recipients and real provider sandbox acceptance remain separate requirements.
 
@@ -186,9 +186,19 @@ AWS_ACCESS_KEY_ID=
 AWS_SECRET_ACCESS_KEY=
 ```
 
-Create a private R2 bucket with public access disabled. Use an R2 Object Read & Write token scoped to that bucket and set its S3 Access Key ID and Secret Access Key above. `AWS_S3_ENDPOINT_URL` is the account's S3 endpoint. Django still authorizes and serves uploads through `/media/`.
+Create a new private **Standard** bucket with public access disabled and no transitions to Infrequent Access. Use a bucket-scoped R2 Object Read & Write token. `AWS_S3_ENDPOINT_URL` is the R2 account’s S3 endpoint.
 
-Start with a separate Neon branch and R2 bucket. Apply migrations there, check `/health/ready/`, and upload and download a disposable private file through the app. Confirm that a session without access gets a 404. For an existing installation, migrate the database and copy `private_media/` and any referenced legacy `media/` files to the bucket under their existing object keys before switching the app. Compare record counts and file checksums on staging and verify existing protected downloads. A fresh Django migration creates the schema only.
+Apply the Django migrations using the direct Neon owner connection. Then, with R2 enabled and the web process’s normal database settings, run:
+
+```bash
+.venv/bin/python manage.py init_r2_budget
+```
+
+This checks that the bucket has no objects or unfinished uploads before enabling media requests. Django serves files through `/media/` and keeps the existing access checks. Test with a disposable upload and an unauthorized download before opening the app to users.
+
+FamScribe caps this bucket at **9 GB of stored data**, **900,000 Class A requests**, and **9 million Class B requests** over a rolling 32-day window. All workers use the same PostgreSQL budget and debit it before sending a request. Requests that exceed the budget return HTTP 503. Successful deletes free space. An upload whose outcome is uncertain keeps its reservation until an operator verifies the outcome.
+
+Cloudflare’s free allowance is account-wide. Use this bucket exclusively through FamScribe. Other buckets, dashboard tools, and direct credentials can use the shared allowance outside the app’s limits. Keep R2 disabled after restoring Neon to an earlier point until the database budget and bucket contents have been reconciled. The initialization command preserves existing accounting.
 
 ## Creator access and next phase updates (15 November 2026)
 

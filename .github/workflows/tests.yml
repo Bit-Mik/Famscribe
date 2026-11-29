@@ -47,6 +47,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: pip install -r requirements-dev.txt
+      - run: command -v ffmpeg && command -v ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - run: ruff check . && ruff format --check .
       - run: npm ci --ignore-scripts && npm run build && npm test && npm run format:check
       - run: python manage.py check && python manage.py makemigrations --check --dry-run

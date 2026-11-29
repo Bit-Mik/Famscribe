@@ -8,9 +8,12 @@ The founder can:
 - Search by tier title or creator's username
 """
 
+from django import forms
 from django.contrib import admin
+from django.core.exceptions import ValidationError
 
 from apps.common.admin import ArchiveAdmin
+from apps.common.utils import compress_image_to_webp
 from apps.products.models import DigitalProduct, MembershipTier
 
 
@@ -79,8 +82,26 @@ class MembershipTierAdmin(ArchiveAdmin):
         return obj.price_display
 
 
+class DigitalProductAdminForm(forms.ModelForm):
+    class Meta:
+        model = DigitalProduct
+        fields = '__all__'
+
+    def clean(self):
+        data = super().clean()
+        for field in ('cover_image', 'preview_image'):
+            image = data.get(field)
+            if image and not getattr(image, '_committed', False):
+                try:
+                    data[field] = compress_image_to_webp(image)
+                except ValidationError as error:
+                    self.add_error(field, error)
+        return data
+
+
 @admin.register(DigitalProduct)
 class DigitalProductAdmin(ArchiveAdmin):
+    form = DigitalProductAdminForm
     list_display = (
         'title',
         'get_creator_username',

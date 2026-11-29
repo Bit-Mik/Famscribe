@@ -37,10 +37,15 @@ class CommonTests(ProjectTestCase):
             with self.assertRaises(ValidationError):
                 money_to_paise(amount)
 
-    def test_native_image_conversion_has_size_and_webp_content(self):
-        image = compress_image_to_webp(self.image(), watermark='famscribe')
-        self.assertGreater(image.size, 0)
-        self.assertEqual(Image.open(image).format, 'WEBP')
+    def test_native_image_conversion_reduces_large_png_as_webp(self):
+        buffer = BytesIO()
+        Image.new('RGB', (2560, 1440), 'blue').save(buffer, 'PNG')
+        original = SimpleUploadedFile('large.png', buffer.getvalue())
+        compressed = compress_image_to_webp(original, watermark='famscribe')
+        self.assertLess(compressed.size, original.size)
+        with Image.open(compressed) as image:
+            self.assertEqual(image.format, 'WEBP')
+            self.assertLessEqual(max(image.size), 1600)
 
     def test_image_validation_rejects_corruption_and_size(self):
         with self.assertRaises(ValidationError):
