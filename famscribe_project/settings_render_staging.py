@@ -5,10 +5,11 @@ import re
 
 from django.core.exceptions import ImproperlyConfigured
 
-_hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '')
-if not re.fullmatch(r'[a-z0-9][a-z0-9-]*\.onrender\.com', _hostname):
+_render_hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '')
+if not re.fullmatch(r'[a-z0-9][a-z0-9-]*\.onrender\.com', _render_hostname):
     raise ImproperlyConfigured('Render staging requires its assigned onrender.com hostname.')
 
+_staging_hostname = 'staging.famscribe.in'
 STAGING_ACCESS_PASSWORD = os.environ.get('STAGING_ACCESS_PASSWORD', '')
 if len(STAGING_ACCESS_PASSWORD) < 32:
     raise ImproperlyConfigured('Set a random STAGING_ACCESS_PASSWORD for Render staging.')
@@ -23,8 +24,8 @@ if _checkout_key and not _checkout_key.startswith('rzp_test_'):
 os.environ.update(
     APP_ENV='production',
     TRUST_PROXY='True',
-    ALLOWED_HOSTS=f'{_hostname},127.0.0.1',
-    PUBLIC_BASE_URL=f'https://{_hostname}',
+    ALLOWED_HOSTS=f'{_staging_hostname},{_render_hostname},127.0.0.1',
+    PUBLIC_BASE_URL=f'https://{_staging_hostname}',
     EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
     PAYOUTS_ENABLED='False',
     RAZORPAY_ROUTE_ENABLED='False',
