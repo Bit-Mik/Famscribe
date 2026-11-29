@@ -1,0 +1,36 @@
+"""An invite-only preview on Render's free Docker service."""
+
+import os
+import re
+
+from django.core.exceptions import ImproperlyConfigured
+
+_hostname = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '')
+if not re.fullmatch(r'[a-z0-9][a-z0-9-]*\.onrender\.com', _hostname):
+    raise ImproperlyConfigured('Render staging requires its assigned onrender.com hostname.')
+
+STAGING_ACCESS_PASSWORD = os.environ.get('STAGING_ACCESS_PASSWORD', '')
+if len(STAGING_ACCESS_PASSWORD) < 32:
+    raise ImproperlyConfigured('Set a random STAGING_ACCESS_PASSWORD for Render staging.')
+
+if not os.environ.get('DATABASE_URL', '').strip():
+    raise ImproperlyConfigured('Set the isolated staging DATABASE_URL.')
+
+_checkout_key = os.environ.get('RAZORPAY_KEY_ID', '').strip()
+if _checkout_key and not _checkout_key.startswith('rzp_test_'):
+    raise ImproperlyConfigured('Only Razorpay test credentials are supported on Render staging.')
+
+os.environ.update(
+    APP_ENV='production',
+    TRUST_PROXY='True',
+    ALLOWED_HOSTS=f'{_hostname},127.0.0.1',
+    PUBLIC_BASE_URL=f'https://{_hostname}',
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    PAYOUTS_ENABLED='False',
+    RAZORPAY_ROUTE_ENABLED='False',
+    USE_CLOUD_STORAGE='False',
+)
+
+from .settings import *  # noqa: E402,F401,F403
+
+MIDDLEWARE.insert(1, 'apps.common.http.StagingAccessMiddleware')

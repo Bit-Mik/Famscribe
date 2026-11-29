@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: famscribe-staging
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: staging
+    autoDeployTrigger: "off"
+    healthCheckPath: /health/ready/
+    dockerCommand: gunicorn famscribe_project.wsgi:application --bind 0.0.0.0:8080 --workers 1 --timeout 90
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: famscribe_project.settings_render_staging
+      - key: SECRET_KEY
+        generateValue: true
+      - key: STAGING_ACCESS_PASSWORD
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

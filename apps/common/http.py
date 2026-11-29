@@ -1,13 +1,33 @@
 """Shared parsing for form and JSON HTTP requests."""
 
 import json
+from base64 import b64encode
+from secrets import compare_digest
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
 from django.utils.cache import add_never_cache_headers
 
 from apps.common.r2_budget import R2BudgetExceeded
 from apps.common.security import buyer_email
+
+
+class StagingAccessMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self.credentials = b64encode(f'staging:{settings.STAGING_ACCESS_PASSWORD}'.encode())
+
+    def __call__(self, request):
+        if request.path_info in ('/health/live/', '/health/ready/'):
+            return self.get_response(request)
+        scheme, _, credentials = request.headers.get('Authorization', '').partition(' ')
+        if scheme.lower() == 'basic' and compare_digest(credentials.encode(), self.credentials):
+            return self.get_response(request)
+        response = HttpResponse('Staging access required.', status=401, content_type='text/plain')
+        response['WWW-Authenticate'] = 'Basic realm="Famscribe staging"'
+        add_never_cache_headers(response)
+        return response
 
 
 class PrivateResponseMiddleware:
