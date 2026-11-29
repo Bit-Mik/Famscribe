@@ -62,7 +62,7 @@ Mailpit proves application email flows without delivering messages. Real SMTP de
 The [Render Blueprint](../render.yaml) runs one Gunicorn worker in Singapore on the Free plan, using the repository's Dockerfile. Create the Blueprint from the `staging` branch and review the Free plan before applying it. Render provides the app's `onrender.com` hostname and HTTPS.
 
 1. In Neon, prepare an empty staging database in a separate branch. Apply Django migrations and create a staging admin locally over the **direct staging** connection. Keep the database owner credentials local.
-2. Connect the FamScribe GitHub repository in Render and create a new Blueprint from `render.yaml`. Supply only the staging application's **pooled** database URL as `DATABASE_URL`. Render generates the Django secret key and staging access password.
+2. Connect the FamScribe GitHub repository in Render and create a new Blueprint from `render.yaml`. Supply the staging application's **pooled** database URL as `DATABASE_URL`, and a random staging-only `SECRET_KEY` of at least 50 characters. Render generates the staging access password.
 3. Check `/health/ready/` for HTTP 200. Open the homepage using the HTTP authentication username `staging` and the `STAGING_ACCESS_PASSWORD` shown in Render's service environment. Django sign-in still applies inside the preview.
 
 Free web services lack a pre-deploy command. Apply new schema migrations locally to the staging database before manually deploying the matching revision. Keep production Neon, R2 and payment credentials out of the staging environment.
