@@ -45,6 +45,47 @@ async function memberLogin(page, email) {
     await expect(page.getByRole('heading', { name: 'My library', exact: true })).toBeVisible();
 }
 
+test('the navigation icon animates to a cross and back', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/creator/auth/sign-in/');
+    const toggle = page.locator('#hamburger-btn');
+    const menu = page.locator('#dropdown-menu');
+    const lines = toggle.locator('path');
+    const angles = () =>
+        toggle.locator('path:first-child, path:last-child').evaluateAll((outerLines) =>
+            outerLines.map((line) => {
+                const matrix = new DOMMatrixReadOnly(getComputedStyle(line).transform);
+                return Math.round((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI);
+            }),
+        );
+
+    await expect(menu).toBeHidden();
+    await expect.poll(angles).toEqual([0, 0]);
+    for (const animated of [lines.first(), menu]) {
+        expect(
+            await animated.evaluate((element) =>
+                parseFloat(getComputedStyle(element).transitionDuration),
+            ),
+        ).toBeGreaterThan(0);
+    }
+
+    await toggle.click();
+    await expect(toggle).toHaveAccessibleName('Close navigation menu');
+    await expect(menu).toBeVisible();
+    await expect.poll(angles).toEqual([45, -45]);
+    await expect(lines.nth(1)).toHaveCSS('opacity', '0');
+
+    await toggle.click();
+    await expect(toggle).toHaveAccessibleName('Open navigation menu');
+    await expect(menu).toBeHidden();
+    await expect.poll(angles).toEqual([0, 0]);
+    await expect(lines.nth(1)).toHaveCSS('opacity', '1');
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(lines.first()).toHaveCSS('transition-duration', '0s');
+    await expect(menu).toHaveCSS('transition-duration', '0s');
+});
+
 test('creator switches to member, joins a creator, and returns to the studio', async ({
     page,
 }, info) => {

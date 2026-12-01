@@ -3,6 +3,51 @@
 @tailwind utilities;
 
 @layer components {
+    .hamburger-icon path {
+        transform-box: view-box;
+        transform-origin: center;
+        transition:
+            transform 180ms ease,
+            opacity 180ms ease;
+    }
+    .hamburger-icon-top {
+        transform: translateY(-5.25px);
+    }
+    .hamburger-icon-bottom {
+        transform: translateY(5.25px);
+    }
+    #hamburger-btn[aria-expanded='true'] .hamburger-icon-top {
+        transform: translateY(0) rotate(45deg);
+    }
+    #hamburger-btn[aria-expanded='true'] .hamburger-icon-middle {
+        opacity: 0;
+    }
+    #hamburger-btn[aria-expanded='true'] .hamburger-icon-bottom {
+        transform: translateY(0) rotate(-45deg);
+    }
+
+    .site-menu-dropdown {
+        transform-origin: top right;
+        transition:
+            transform 180ms ease-out,
+            opacity 180ms ease-out,
+            visibility 0s;
+    }
+    .site-menu-dropdown[inert] {
+        transform: translateY(-0.25rem) scale(0.97);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition-delay: 0s, 0s, 180ms;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .hamburger-icon path,
+        .site-menu-dropdown {
+            transition: none;
+        }
+    }
+
     select:not([multiple]):not([data-custom-arrow]) {
         @apply appearance-none pr-10;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
