@@ -18,6 +18,7 @@ from apps.common import health, support
 from apps.common.views import media_view
 
 urlpatterns = [
+    path('api/v1/', include('famscribe_project.api_urls')),
     path('', include('apps.payments.wallet_urls')),
     path('help/', support.help_view, name='help'),
     path('pricing/', support.pricing_view, name='pricing'),

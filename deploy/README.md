@@ -67,7 +67,37 @@ The [Render Blueprint](../render.yaml) runs one Gunicorn worker in Singapore on 
 
 Free web services lack a pre-deploy command. Apply new schema migrations locally to the staging database before manually deploying the matching revision. Keep production Neon, R2 and payment credentials out of the staging environment.
 
-This first preview uses disposable local uploads and an in-memory email backend. Render's free filesystem clears on restarts, so use sample files only. Payouts stay disabled. The preview accepts Razorpay test keys when configured. Provider webhooks are behind the preview password, so external callback acceptance is a separate step.
+The preview uses an in-memory email backend. Until R2 is enabled, uploads live on Render's disposable filesystem and can be lost on restart. Payouts stay disabled. The preview accepts Razorpay test keys when configured. Provider webhooks are behind the preview password, so external callback acceptance is a separate step.
+
+### Post video worker
+
+The Docker launcher and managed local preview start `process_post_videos --watch` in a separate process. On Render the worker shares the web container's CPU, memory, and sleep schedule. PostgreSQL keeps queued work across restarts. Persistent upload storage keeps source files available when the instance is replaced. Apply the migrations before starting the release.
+
+The creator dashboard shows the processing state and any upload error. A pending replacement keeps the current post visible. The worker generates a WebP poster when it can decode a frame and retries temporary failures up to three attempts. Run `python manage.py process_post_videos` to drain eligible jobs once, or use `--watch` on a standalone worker that shares the app's database and upload storage.
+
+### Private Cloudflare R2 uploads
+
+Create an empty private **Standard** bucket such as `famscribe-staging-private`. Issue **Object Read & Write** credentials scoped to that bucket. [Cloudflare R2 credentials](https://developers.cloudflare.com/r2/api/tokens/)
+
+Set these values in the **famscribe-staging** Render environment and in a private staging release environment.
+
+| Variable | Staging value |
+| --- | --- |
+| `USE_CLOUD_STORAGE` | `True` |
+| `AWS_STORAGE_BUCKET_NAME` | The private staging bucket name |
+| `AWS_S3_ENDPOINT_URL` | The account's HTTPS R2 S3 API endpoint |
+| `AWS_ACCESS_KEY_ID` | The staging bucket token's access key ID |
+| `AWS_SECRET_ACCESS_KEY` | The staging bucket token's secret access key |
+
+Apply pending migrations with the direct staging Neon owner URL. Then load the pooled staging app URL as `DATABASE_URL`, the R2 values above, and the service's `SECRET_KEY`, `STAGING_ACCESS_PASSWORD`, and `RENDER_EXTERNAL_HOSTNAME` into your private release environment. Initialize the bucket budget from the checkout before deploying.
+
+```bash
+.venv/bin/python manage.py init_r2_budget --settings=famscribe_project.settings_render_staging
+```
+
+Save the environment and deploy the matching revision. Upload a sample file through Famscribe, restart the service, and verify that the authorized user can open it and a guest cannot. Re-upload any staging sample files you want to retain from the disposable filesystem.
+
+The staging app caps storage at 500 MB and requests at 50,000 Class A and 500,000 Class B over a rolling 32-day window. Cloudflare applies its allowance across the account. [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/)
 
 ### Auth0 Universal Login
 

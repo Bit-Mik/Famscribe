@@ -54,6 +54,7 @@ class ChatMessage(models.Model):
 
     class Meta:
         ordering = ['created_at']
+        indexes = [models.Index(fields=['thread', 'id'], name='chat_thread_message_idx')]
 
     def __str__(self):
         return f'[{self.sender_type}] {self.body[:30]}'

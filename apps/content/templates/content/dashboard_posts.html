@@ -30,7 +30,7 @@
             {% if post.media_type %}
                 <svg class="w-8 h-8 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             {% else %}
-                {% if post.media_is_image %}<img src="{{ post.media_file.url }}" alt="{{ post.title }}" class="w-full h-full object-cover">{% else %}<a href="{{ post.media_file.url }}" class="text-xs underline p-3">View attachment</a>{% endif %}
+                {% if post.media_is_image %}<img src="{{ post.media_file.url }}" alt="{{ post.title }}" loading="lazy" decoding="async" class="w-full h-full object-cover">{% else %}<a href="{{ post.media_file.url }}" class="text-xs underline p-3">View attachment</a>{% endif %}
             {% endif %}
         </div>
         {% else %}
@@ -44,6 +44,7 @@
             <h3 class="font-bold text-zinc-900 dark:text-zinc-100 text-[17px] truncate tracking-tight">{{ post.title }}</h3>
             <p class="text-[14px] text-zinc-500 dark:text-zinc-400 line-clamp-2 mt-1">{{ post.body }}</p>
             <p class="text-[12px] text-zinc-400 dark:text-zinc-500 mt-2.5 font-medium">{{ post.created_at|date:"M j, Y" }}</p>
+            {% include 'content/video_status.html' %}
         </div>
         
         <!-- Right: Stats & Badges -->
@@ -110,7 +111,7 @@
                         </div>
                         <p class="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100">Drag and drop media</p>
                         <p class="text-[13px] text-zinc-500 mt-1">or click to browse</p>
-                        <p class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-3 px-4 leading-relaxed">JPG, PNG, WebP, GIF, MP4, WebM, MOV or PDF, up to 50 MB. Images are optimized and watermarked. Video processing can take up to a minute.</p>
+                        <p class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-3 px-4 leading-relaxed">JPG, PNG, WebP, GIF, MP4, WebM, MOV or PDF, up to 50 MB. Images are optimized and watermarked. Videos publish after processing.</p>
                     </div>
 
                     <!-- Live Preview -->

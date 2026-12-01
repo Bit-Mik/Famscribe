@@ -378,7 +378,13 @@ def main(argv=None):
             django.setup()
             from django.core.management import call_command
 
-            call_command('runserver', f'127.0.0.1:{args.port}', use_reloader=False)
+            with subprocess.Popen(
+                [interpreter(), str(ROOT / 'manage.py'), 'process_post_videos', '--watch'], cwd=ROOT
+            ) as worker:
+                try:
+                    call_command('runserver', f'127.0.0.1:{args.port}', use_reloader=False)
+                finally:
+                    worker.terminate()
     except (RuntimeError, subprocess.CalledProcessError, OSError) as error:
         print(f'Error: {error}', file=sys.stderr)
         return 1

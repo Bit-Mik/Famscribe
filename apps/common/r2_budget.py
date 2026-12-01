@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -35,7 +36,8 @@ def reserve_request(bucket, *, class_a, preflight=False, upload=None):
     today = timezone.now().date()
     first_day = (today - timedelta(days=31)).isoformat()
     index = 0 if class_a else 1
-    limit = MAX_CLASS_A if class_a else MAX_CLASS_B
+    limits = getattr(settings, 'R2_BUDGET_LIMITS', {})
+    limit = limits.get('class_a', MAX_CLASS_A) if class_a else limits.get('class_b', MAX_CLASS_B)
     # The separate connection keeps R2 reservations if a listing transaction rolls back.
     with transaction.atomic(using=DB, durable=True):
         budget = _locked_budget(bucket, preflight=preflight)
@@ -47,7 +49,7 @@ def reserve_request(bucket, *, class_a, preflight=False, upload=None):
         fields = ['operations_by_day']
         if upload is not None:
             key, size = upload
-            if budget.stored_bytes + size > MAX_BYTES:
+            if budget.stored_bytes + size > limits.get('bytes', MAX_BYTES):
                 raise R2BudgetExceeded('Uploads are paused because cloud storage is full.')
             if R2StoredObject.objects.using(DB).filter(pk=key).exists():
                 raise R2BudgetExceeded('This upload could not be reserved. Try uploading it again.')

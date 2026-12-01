@@ -169,6 +169,32 @@ test('product uploads support real empty-state drop and block invalid fields bef
     await expect(file).toHaveAttribute('aria-invalid', 'false');
 });
 
+test('Add Product waits for upload setup after navigation', async ({ page }, info) => {
+    await login(page, fixtures().bank_creators[info.project.name]);
+    let releaseScript;
+    const scriptReady = new Promise((resolve) => {
+        releaseScript = resolve;
+    });
+    await page.route(
+        '**/static/common/js/product_uploads.js',
+        async (route) => {
+            await scriptReady;
+            await route.continue();
+        },
+        { times: 1 },
+    );
+
+    const add = page.getByRole('button', { name: 'Add Product', exact: true });
+    try {
+        await page.reload({ waitUntil: 'commit' });
+        await expect(add).toBeDisabled();
+    } finally {
+        releaseScript();
+    }
+    await add.click();
+    await expect(page.getByRole('dialog', { name: 'New Digital Product' })).toBeVisible();
+});
+
 test('product uploads create each supported media category and edit without replacing saved files', async ({
     page,
 }, info) => {

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% load text_extras %}
+{% load l10n text_extras %}
 
 {% block title %}{{ creator.user.get_full_name|default:creator.slug }} — Famscribe{% endblock %}
 {% block meta_description %}Support {{ creator.user.get_full_name|default:creator.slug }} on Famscribe. {{ creator.bio|truncatewords:20 }}{% endblock %}
@@ -98,13 +98,13 @@
     <!-- Custom Tab Navigation -->
     <div class="flex items-center justify-center mb-8 relative">
         <div class="bg-zinc-100 dark:bg-zinc-900/50 p-1 rounded-lg inline-flex w-full sm:w-auto relative">
-            <button type="button" onclick="switchTab('posts')" id="tab-btn-posts" class="flex-1 sm:w-32 py-2 text-[13px] font-bold rounded-md transition-all text-zinc-900 bg-white shadow-sm dark:bg-zinc-800 dark:text-zinc-100 z-10 relative cursor-pointer">
+            <button type="button" disabled data-profile-tab="posts" id="tab-btn-posts" class="flex-1 sm:w-32 py-2 text-[13px] font-bold rounded-md transition-all text-zinc-900 bg-white shadow-sm dark:bg-zinc-800 dark:text-zinc-100 z-10 relative cursor-pointer">
                 Posts
             </button>
-            <button type="button" onclick="switchTab('products')" id="tab-btn-products" class="flex-1 sm:w-32 py-2 text-[13px] font-bold rounded-md transition-all text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200 z-10 relative cursor-pointer">
+            <button type="button" disabled data-profile-tab="products" id="tab-btn-products" class="flex-1 sm:w-32 py-2 text-[13px] font-bold rounded-md transition-all text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200 z-10 relative cursor-pointer">
                 Products
             </button>
-            <button type="button" onclick="switchTab('memberships')" id="tab-btn-memberships" class="flex-1 sm:w-32 py-2 text-[13px] font-bold rounded-md transition-all text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200 z-10 relative cursor-pointer">
+            <button type="button" disabled data-profile-tab="memberships" id="tab-btn-memberships" class="flex-1 sm:w-32 py-2 text-[13px] font-bold rounded-md transition-all text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200 z-10 relative cursor-pointer">
                 Memberships
             </button>
         </div>
@@ -113,7 +113,7 @@
     <div class="flex items-center justify-between mb-4">
         <h2 id="section-title" class="text-sm font-semibold uppercase tracking-wide text-zinc-900 dark:text-zinc-100">Recent Updates</h2>
         {% if not visitor_email %}
-        <button onclick="openMagicLinkModal()" aria-label="Verify your email for purchased memberships and files" class="text-[12px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors font-medium">
+        <button type="button" disabled data-open-profile-signin aria-label="Verify your email for purchased memberships and files" class="text-[12px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors font-medium">
             Already a member? Log in
         </button>
         {% else %}
@@ -148,9 +148,9 @@
                             <!-- Conditional Media Rendering (simple check for images based on extension) -->
                             <div class="mt-4">
                                 {% if post.media_type %}
-<video controls class="max-w-full h-auto rounded-md"><source src="{{ post.media_file.url }}" type="{{ post.media_type }}"></video>
+{% include 'common/deferred_video.html' %}
 {% elif post.media_is_image %}
-<img src="{{ post.media_file.url }}" alt="Post media" class="max-w-full h-auto rounded-md">
+<img src="{{ post.media_file.url }}" alt="Post media" loading="lazy" decoding="async" class="w-full aspect-video object-contain rounded-md">
 {% else %}<a class="underline" href="{{ post.media_file.url }}">Download attachment</a>{% endif %}
                             </div>
                         {% endif %}
@@ -162,7 +162,7 @@
                             {% if post.public_teaser %}<p class="text-sm whitespace-pre-wrap">{{ post.public_teaser }}</p>{% endif %}
                             <p class="text-[13px] font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">Locked: Requires {{ post.tier.title }}</p>
                             <a class="text-sm underline" href="{% url 'accounts:membership_detail' creator.slug post.tier_id %}?post={{ post.pk }}">See what’s included</a>
-                            <button type="button" onclick="openCheckout({{ post.tier.id }}, '{{ post.tier.title|escapejs }}', '{{ post.tier.price_amount }}', {{ post.tier.price_in_paise }})" class="min-h-10 shrink-0 px-5 py-2 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-[12px] font-bold rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm">
+                            <button type="button" disabled data-checkout-kind="membership" data-item-id="{{ post.tier.id|unlocalize }}" data-title="{{ post.tier.title }}" data-price="{{ post.tier.price_amount }}" data-price-in-paise="{{ post.tier.price_in_paise|unlocalize }}" class="min-h-10 shrink-0 px-5 py-2 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-[12px] font-bold rounded-md hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm">
                                 Unlock for {% if post.tier.price_in_paise == 0 %}Free{% else %}{{ post.tier.price_display }}{% endif %}
                             </button>
                         </div>
@@ -197,9 +197,9 @@
                 <!-- Media Area (Cover or Preview) -->
                 <div class="w-full aspect-video relative overflow-hidden bg-zinc-100 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
                     {% if product.cover_image %}
-                        <img src="{{ product.cover_image.url }}" alt="{{ product.title }}" class="w-full h-full object-cover">
+                        <img src="{{ product.cover_image.url }}" alt="{{ product.title }}" loading="lazy" decoding="async" class="w-full h-full object-cover">
                     {% elif is_unlocked and product.preview_image %}
-                        <img src="{{ product.preview_image.url }}" alt="{{ product.title }}" class="w-full h-full object-cover {% if not is_unlocked %}blur-md scale-105{% endif %}">
+                        <img src="{{ product.preview_image.url }}" alt="{{ product.title }}" loading="lazy" decoding="async" class="w-full h-full object-cover">
                     {% else %}
                         <div class="w-full h-full flex items-center justify-center text-zinc-400">
                             <svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
@@ -247,8 +247,8 @@
                         </a>
                         {% else %}
                         <button
-                            type="button"
-                            onclick="openProductCheckout({{ product.id }}, '{{ product.title|escapejs }}', '{{ product.price_amount }}', {{ product.price_in_paise }})"
+                            type="button" disabled
+                            data-checkout-kind="product" data-item-id="{{ product.id|unlocalize }}" data-title="{{ product.title }}" data-price="{{ product.price_amount }}" data-price-in-paise="{{ product.price_in_paise|unlocalize }}"
                             class="w-full py-3 px-4
                                    bg-zinc-900 text-white text-[14px] font-bold
                                    dark:bg-zinc-100 dark:text-zinc-900
@@ -293,7 +293,7 @@
 
                 <!-- Cover Image -->
                 {% if tier.cover_image %}
-                <img src="{{ tier.cover_image.url }}" alt="{{ tier.title }} Cover" class="w-full aspect-video object-cover border-b border-zinc-200 dark:border-zinc-800">
+                <img src="{{ tier.cover_image.url }}" alt="{{ tier.title }} Cover" loading="lazy" decoding="async" class="w-full aspect-video object-cover border-b border-zinc-200 dark:border-zinc-800">
                 {% endif %}
 
                 <div class="p-5">
@@ -332,8 +332,8 @@
 
                     <!-- CTA -->
                     <button
-                        type="button"
-                        onclick="openCheckout({{ tier.id }}, '{{ tier.title|escapejs }}', '{{ tier.price_amount }}', {{ tier.price_in_paise }})"
+                        type="button" disabled
+                        data-checkout-kind="membership" data-item-id="{{ tier.id|unlocalize }}" data-title="{{ tier.title }}" data-price="{{ tier.price_amount }}" data-price-in-paise="{{ tier.price_in_paise|unlocalize }}"
                         class="w-full mt-6 py-3 px-4
                                bg-zinc-900 text-white text-[14px] font-bold
                                dark:bg-zinc-100 dark:text-zinc-900
@@ -370,494 +370,11 @@
 </div>
 
 
-<!-- ═══════════════════════════════════════════════════════════
-     CHECKOUT MODAL — Slide-Up, Frictionless
-     ═══════════════════════════════════════════════════════════ -->
-
-<!-- Backdrop -->
-<div
-    id="checkout-backdrop"
-    data-modal-backdrop
-    class="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm hidden opacity-0 backdrop-transition flex items-end justify-center pt-4"
->
-
-<!-- Modal Panel -->
-<div
-    id="checkout-modal"
-    role="dialog" aria-modal="true" aria-labelledby="checkout-title" aria-describedby="checkout-tier-label" inert
-    class="w-full max-w-5xl max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain translate-y-full modal-slide"
->
-    <div class="max-w-5xl mx-auto bg-white dark:bg-zinc-900
-                border-t border-x border-zinc-200 dark:border-zinc-800
-                rounded-t-2xl">
-
-        <!-- Drag Indicator -->
-        <div class="flex justify-center pt-3 pb-1">
-            <div class="w-8 h-0.5 rounded-full bg-zinc-200 dark:bg-zinc-700"></div>
-        </div>
-
-        <div class="px-6 pb-8 pt-4">
-
-            <!-- Header Row -->
-            <div class="flex items-center justify-between gap-4 mb-8">
-                <div class="min-w-0">
-                    <h2 id="checkout-title" class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-                        Checkout
-                    </h2>
-                    <p class="text-[13px] text-zinc-400 dark:text-zinc-500 mt-0.5 font-mono"
-                       id="checkout-tier-label">
-                        —
-                    </p>
-                </div>
-                <button
-                    type="button"
-                    onclick="closeCheckout()"
-                    class="w-8 h-8 shrink-0 flex items-center justify-center rounded-md
-                           text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100
-                           hover:bg-zinc-100 dark:hover:bg-zinc-800
-                           transition-colors cursor-pointer"
-                    aria-label="Close checkout"
-                >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
-                </button>
-            </div>
-
-            <!-- Form -->
-            <form method="POST" action="#" id="checkout-form">
-                {% csrf_token %}
-                <div id="checkout-notifications"></div>
-                <input type="hidden" name="tier_id" id="checkout-tier-id" value="">
-                <input type="hidden" name="product_id" id="checkout-product-id" value="">
-
-                <p id="purchase-recovery" class="hidden mb-4 text-sm" role="status"></p>
-                {% if visitor_email or auth0_signin_enabled %}
-                <input type="hidden" id="checkout-email" name="buyer_email" value="{{ visitor_email|default:'' }}">
-                <p class="mb-6 text-sm text-zinc-600 dark:text-zinc-400">{% if visitor_email %}Your purchase will be saved to your account.{% else %}Sign in to complete your purchase.{% endif %}</p>
-                {% else %}
-                <div class="mb-8">
-                    <label for="checkout-email"
-                           class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500 mb-3">
-                        Email address
-                    </label>
-                    <input
-                        type="email"
-                        id="checkout-email"
-                        name="buyer_email" value="{{ visitor_email|default:'' }}" {% if visitor_email %}readonly{% endif %}
-                        required
-                        placeholder="you@example.com"
-                        autocomplete="email"
-                        class="w-full bg-transparent py-3
-                               border-0 border-b-2 border-zinc-200 dark:border-zinc-700
-                               text-[15px] text-zinc-900 dark:text-zinc-100
-                               placeholder-zinc-300 dark:placeholder-zinc-600
-                               focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-100
-                               transition-colors duration-200"
-                    />
-                    <p class="mt-2 text-[11px] text-zinc-400 dark:text-zinc-600">
-                        Use your verified email to access your purchases.
-                    </p>
-                </div>
-                {% endif %}
-
-                {% if wallet_enabled %}
-                <div id="checkout-renewal-options" class="mb-6 hidden rounded-xl border border-zinc-200 dark:border-zinc-700 p-4">
-                    <label class="flex items-start gap-3 text-sm"><input id="checkout-auto-renew" type="checkbox" checked class="mt-1 shrink-0"><span><strong class="block">Auto-renew this membership every 30 days</strong><span id="checkout-renewal-price" class="block mt-1 text-zinc-600 dark:text-zinc-400"></span></span></label>
-                    <p class="mt-3 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Paid renewals use your Famscribe wallet. Renewal stops if funds are insufficient or the price exceeds the agreed amount. You can turn it off in Wallet.</p>
-                </div>
-                <div id="checkout-payment-choice" class="mb-6">
-                    <label for="checkout-payment-method" class="block text-sm font-semibold mb-2">Pay with</label>
-                    <select id="checkout-payment-method" class="dashboard-field w-full">
-                        <option value="gateway">Card or UPI</option>
-                        <option value="wallet">Famscribe wallet</option>
-                    </select>
-                    <p class="mt-2 text-xs text-zinc-500">Wallet payments use your prepaid balance. <a href="{% url 'wallet:home' %}" class="underline">View wallet</a></p>
-                </div>
-                {% endif %}
-                <!-- Submit — High contrast, full width -->
-                <button
-                    type="submit"
-                    class="w-full py-3.5 px-6
-                           bg-zinc-900 text-white text-sm font-semibold
-                           dark:bg-zinc-100 dark:text-zinc-900
-                           rounded-md
-                           hover:bg-zinc-800 dark:hover:bg-zinc-200
-                           active:scale-[0.98]
-                           transition-all duration-100 cursor-pointer"
-                >
-                    <span id="checkout-cta-text">Proceed to Pay</span>
-                </button>
-            </form>
-
-            <!-- Trust line -->
-            <p class="text-center text-[11px] text-zinc-400 dark:text-zinc-600 mt-5 tracking-wide">
-                SECURE CHECKOUT · SAVED TO YOUR ACCOUNT
-            </p>
-            <p class="mt-2 text-center text-xs text-zinc-500 dark:text-zinc-400">You don’t need identity verification or bank details to buy.</p>
-
-        </div>
-    </div>
-</div>
-</div>
-
-<!-- ═══════════════════════════════════════════════════════════
-     BUYER MAGIC LINK MODAL — Passwordless Sign-In
-     ═══════════════════════════════════════════════════════════ -->
-{% if not auth0_signin_enabled %}
-<!-- Backdrop -->
-<div
-    id="magic-link-backdrop"
-    data-modal-backdrop
-    class="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm hidden opacity-0 backdrop-transition flex items-center justify-center p-4"
->
-
-<!-- Modal Panel -->
-<div
-    id="magic-link-modal"
-    role="dialog" aria-modal="true" aria-labelledby="magic-link-title" inert
-    class="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain opacity-0 transition-opacity duration-200"
->
-    <div class="w-full max-w-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl p-6">
-        <div class="flex items-center justify-between gap-4 mb-6">
-            <div>
-                <h3 id="magic-link-title" class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Sign In to Famscribe</h3>
-                <p class="text-[13px] text-zinc-500 mt-0.5">Passwordless access to your memberships & files.</p>
-            </div>
-            <button type="button" onclick="closeMagicLinkModal()" aria-label="Close sign-in" class="w-8 h-8 shrink-0 flex items-center justify-center rounded-md text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
-        </div>
-
-        <form id="magic-link-form" onsubmit="submitMagicLink(event)">
-            {% csrf_token %}
-            <div class="mb-5">
-                <label for="magic-email" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-400 dark:text-zinc-500 mb-2">
-                    Your Email Address
-                </label>
-                <input
-                    type="email"
-                    id="magic-email"
-                    required
-                    placeholder="you@example.com"
-                    class="w-full bg-transparent py-2.5 px-3 border border-zinc-300 dark:border-zinc-700 rounded-lg text-[14px] text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:border-zinc-900 dark:focus:border-zinc-100 transition-colors"
-                >
-            </div>
-
-            <div id="magic-link-feedback" class="hidden mb-4 p-3 rounded-lg text-[13px]"></div>
-
-            <button
-                type="submit"
-                id="magic-link-submit-btn"
-                class="w-full py-3 px-4 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-bold text-[14px] rounded-lg hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-all shadow-sm cursor-pointer"
-            >
-                Send Magic Link
-            </button>
-        </form>
-    </div>
-</div>
-</div>
-
-{% endif %}
+{% include 'accounts/includes/profile_checkout.html' %}
 {% endblock %}
 
-
 {% block extra_scripts %}
-<script>
-    // ═══════════════════════════════════════════════════════════
-    // Tab Switching Logic
-    // ═══════════════════════════════════════════════════════════
-    function switchTab(tabId) {
-        const tabs = ['posts', 'products', 'memberships'];
-        const sectionTitle = document.getElementById('section-title');
-        
-        tabs.forEach(t => {
-            const btn = document.getElementById('tab-btn-' + t);
-            const content = document.getElementById('tab-content-' + t);
-            if (!btn || !content) return;
-            
-            if (t === tabId) {
-                // Active State
-                btn.classList.remove('text-zinc-500', 'hover:text-zinc-900', 'dark:text-zinc-400', 'dark:hover:text-zinc-200');
-                btn.classList.add('bg-white', 'text-zinc-900', 'shadow-sm', 'dark:bg-zinc-800', 'dark:text-zinc-100');
-                content.classList.remove('hidden');
-                content.classList.add('block');
-                
-                // Update header title
-                if (sectionTitle) {
-                    if (t === 'posts') sectionTitle.innerText = 'Recent Updates';
-                    if (t === 'products') sectionTitle.innerText = 'Digital Products';
-                    if (t === 'memberships') sectionTitle.innerText = 'Support Membership';
-                }
-                if (history.replaceState) {
-                    history.replaceState(null, null, '#' + tabId);
-                }
-            } else {
-                // Inactive State
-                btn.classList.remove('bg-white', 'text-zinc-900', 'shadow-sm', 'dark:bg-zinc-800', 'dark:text-zinc-100');
-                btn.classList.add('text-zinc-500', 'hover:text-zinc-900', 'dark:text-zinc-400', 'dark:hover:text-zinc-200');
-                content.classList.remove('block');
-                content.classList.add('hidden');
-            }
-        });
-    }
-    window.switchTab = switchTab;
-
-    // Preserve the selected tab when following pagination or shared links.
-    document.addEventListener('DOMContentLoaded', () => {
-        const hash = window.location.hash.replace('#', '');
-        const tabs = ['posts', 'products', 'memberships'];
-        const selected = tabs.includes(hash) ? hash : new URLSearchParams(location.search).get('tab');
-        if (tabs.includes(selected)) {
-            switchTab(selected);
-        }
-    });
-
-    // ═══════════════════════════════════════════════════════════
-    // Checkout Modal Controller & Razorpay Integration
-    // ═══════════════════════════════════════════════════════════
-
-    const modal        = document.getElementById('checkout-modal');
-    const backdrop     = document.getElementById('checkout-backdrop');
-    const tierInput    = document.getElementById('checkout-tier-id');
-    const productInput = document.getElementById('checkout-product-id');
-    const tierLabel    = document.getElementById('checkout-tier-label');
-    const ctaText      = document.getElementById('checkout-cta-text');
-    const emailIn      = document.getElementById('checkout-email');
-    const form         = document.getElementById('checkout-form');
-    const profileSignInUrl = "{% url 'accounts:buyer_signin' %}?next=" + encodeURIComponent(location.pathname + location.search);
-    const paymentMethod = document.getElementById('checkout-payment-method');
-    const renewOptions = document.getElementById('checkout-renewal-options');
-    const renewCheckbox = document.getElementById('checkout-auto-renew');
-    const recovery = document.getElementById('purchase-recovery');
-    const notificationRegion = document.getElementById('notification-region');
-    const notificationHome = notificationRegion?.parentElement;
-    function mountCheckoutNotifications() {
-        if (!notificationRegion) return;
-        document.getElementById('checkout-notifications').append(notificationRegion);
-        notificationRegion.classList.add('notification-region-inline');
-    }
-    function restoreCheckoutNotifications() {
-        if (!notificationRegion) return;
-        notificationHome.append(notificationRegion);
-        notificationRegion.classList.remove('notification-region-inline');
-    }
-    const checkoutStates = new Map();
-    let checkoutAmount = 0;
-    let checkoutCta = ctaText.textContent;
-    function checkoutState() {
-        const key = tierInput.value ? 'tier:' + tierInput.value : 'product:' + productInput.value;
-        if (!checkoutStates.has(key)) checkoutStates.set(key, {busy: false, submitted: false});
-        return checkoutStates.get(key);
-    }
-    function showPurchaseRecovery(message, statusUrl) {
-        if (!statusUrl) return;
-        const link = document.createElement('a');
-        link.href = statusUrl;
-        link.className = 'underline font-semibold';
-        link.textContent = 'Check this purchase';
-        recovery.replaceChildren(document.createTextNode(message + ' '), link);
-        recovery.classList.remove('hidden');
-    }
-    function syncCheckoutState() {
-        const state = checkoutState();
-        form.dataset.paymentSubmitted = String(state.submitted);
-        form.querySelector('button[type="submit"]').disabled = state.busy || state.submitted;
-        ctaText.textContent = state.busy ? 'Processing...' : checkoutCta;
-        if (paymentMethod) {
-            paymentMethod.disabled = state.busy || !!state.order;
-            if (state.method) paymentMethod.value = state.method;
-        }
-        if (renewCheckbox) {
-            renewCheckbox.disabled = state.busy || !!state.order;
-            if (state.order) renewCheckbox.checked = state.order.wallet_auto_renew;
-        }
-        recovery.classList.add('hidden');
-        recovery.replaceChildren();
-        showPurchaseRecovery(state.message || 'Your purchase has been started.', state.order?.status_url);
-    }
-    function setCheckoutAmount(amount) {
-        checkoutAmount = amount;
-        const choice = document.getElementById('checkout-payment-choice');
-        if (choice) choice.hidden = amount === 0;
-        if (renewOptions) {
-            renewOptions.classList.toggle('hidden', !tierInput.value);
-            renewCheckbox.checked = true;
-            document.getElementById('checkout-renewal-price').textContent = amount === 0 ? 'This membership renews for free. No wallet deduction.' : 'I agree to wallet deductions of up to ₹' + (amount / 100).toFixed(2) + ' each renewal.';
-        }
-    }
-
-    function openCheckout(tierId, tierTitle, tierPrice, priceInPaise) {
-        {% if auth0_signin_enabled and not visitor_email %}window.location.assign(profileSignInUrl); return;{% endif %}
-        tierInput.value = tierId;
-        productInput.value = '';
-        setCheckoutAmount(priceInPaise);
-        tierLabel.textContent = priceInPaise === 0 ? tierTitle + ' · Free' : tierTitle + ' · ₹' + tierPrice;
-        checkoutCta = priceInPaise === 0 ? 'Join for free' : 'Proceed to Pay ₹' + tierPrice;
-        if (paymentMethod && !checkoutState().order) paymentMethod.value = paymentMethod.options[0].value;
-        syncCheckoutState();
-        mountCheckoutNotifications();
-
-        window.FamscribeDialogs.open(backdrop);
-    }
-
-    function openProductCheckout(productId, productTitle, productPrice, priceInPaise) {
-        {% if auth0_signin_enabled and not visitor_email %}window.location.assign(profileSignInUrl); return;{% endif %}
-        tierInput.value = '';
-        productInput.value = productId;
-        setCheckoutAmount(priceInPaise);
-        tierLabel.textContent = priceInPaise === 0 ? productTitle + ' · Free' : productTitle + ' · ₹' + productPrice;
-        checkoutCta = priceInPaise === 0 ? 'Download for Free' : 'Proceed to Pay ₹' + productPrice;
-        if (paymentMethod && !checkoutState().order) paymentMethod.value = paymentMethod.options[0].value;
-        syncCheckoutState();
-        mountCheckoutNotifications();
-
-        window.FamscribeDialogs.open(backdrop);
-    }
-
-    function closeCheckout() {
-        window.FamscribeDialogs.close(backdrop);
-    }
-
-    backdrop.addEventListener('famscribe:dialog-close', () => {
-        modal.classList.add('translate-y-full');
-        restoreCheckoutNotifications();
-    });
-
-    // Handle form submission and Razorpay Checkout
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        
-        const state = checkoutState();
-        if (state.busy || state.submitted) return;
-        state.busy = true;
-        state.method = paymentMethod?.value;
-        syncCheckoutState();
-
-        try {
-            const bodyPayload = {
-                buyer_email: emailIn.value
-            };
-            if (tierInput.value) bodyPayload.tier_id = tierInput.value;
-            if (productInput.value) bodyPayload.product_id = productInput.value;
-            if (tierInput.value && renewCheckbox?.checked) {
-                bodyPayload.auto_renew = 'yes';
-                bodyPayload.renewal_price = checkoutAmount;
-            }
-            if (renewCheckbox) renewCheckbox.disabled = true;
-            let walletStorageKey = '';
-            if (checkoutAmount > 0 && paymentMethod?.value === 'wallet') {
-                bodyPayload.payment_method = 'wallet';
-                bodyPayload.expected_amount = checkoutAmount;
-                walletStorageKey = 'famscribe-wallet-checkout:' + JSON.stringify([emailIn.value, tierInput.value, productInput.value, checkoutAmount]);
-                let requestKey;
-                try { requestKey = sessionStorage.getItem(walletStorageKey); } catch (_) {}
-                requestKey ||= crypto.randomUUID();
-                try { sessionStorage.setItem(walletStorageKey, requestKey); } catch (_) {}
-                bodyPayload.request_key = requestKey;
-            }
-
-            const data = state.order || await window.FamscribePayments.jsonRequest(
-                '/payments/checkout/', bodyPayload, form.elements.csrfmiddlewaretoken.value
-            );
-            state.order = data;
-
-            if (data.is_free) {
-                if (walletStorageKey) { try { sessionStorage.removeItem(walletStorageKey); } catch (_) {} }
-                state.submitted = true;
-                state.message = 'Your purchase is complete.';
-                if (checkoutState() === state && !backdrop.classList.contains('hidden')) {
-                    closeCheckout();
-                    window.location.reload();
-                }
-                return;
-            }
-
-            if (checkoutState() !== state || backdrop.classList.contains('hidden')) return;
-            syncCheckoutState();
-            await window.FamscribePayments.pay(data, form.elements.csrfmiddlewaretoken.value, emailIn.value);
-            state.submitted = true;
-            state.message = 'Your purchase is complete.';
-            if (checkoutState() === state && !backdrop.classList.contains('hidden')) {
-                closeCheckout();
-                window.location.reload();
-            }
-
-        } catch (error) {
-            state.submitted = !!error.paymentSubmitted;
-            state.message = error.message;
-            if (checkoutState() !== state || backdrop.classList.contains('hidden')) return;
-            if (error.signinRequired) { closeCheckout(); openMagicLinkModal(); return; }
-            window.FamscribeNotifications.show(error.message);
-        } finally {
-            state.busy = false;
-            syncCheckoutState();
-        }
-    });
-
-    // ═══════════════════════════════════════════════════════════
-    // Magic Link Modal Controller
-    // ═══════════════════════════════════════════════════════════
-    function openMagicLinkModal() {
-        {% if auth0_signin_enabled %}
-        window.location.assign(profileSignInUrl);
-        {% else %}
-        window.FamscribeDialogs.open(document.getElementById('magic-link-backdrop'));
-        {% endif %}
-    }
-
-    function closeMagicLinkModal() {
-        const backdrop = document.getElementById('magic-link-backdrop');
-        if (backdrop) window.FamscribeDialogs.close(backdrop);
-    }
-
-    {% if not auth0_signin_enabled %}
-    async function submitMagicLink(e) {
-        e.preventDefault();
-        const emailInput = document.getElementById('magic-email');
-        const submitBtn = document.getElementById('magic-link-submit-btn');
-        const feedback = document.getElementById('magic-link-feedback');
-
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Sending...';
-        feedback.classList.add('hidden');
-
-        try {
-            const res = await fetch('/creator/auth/magic-link/request/', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
-                },
-                body: JSON.stringify({
-                    email: emailInput.value,
-                    next: window.location.pathname
-                })
-            });
-            const data = await res.json();
-            if (res.ok && data.success) {
-                feedback.className = "mb-4 p-3 rounded-lg text-[13px] bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800";
-                feedback.textContent = data.message;
-                feedback.classList.remove('hidden');
-                submitBtn.textContent = 'Sent';
-            } else {
-                feedback.className = "mb-4 p-3 rounded-lg text-[13px] bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-300 border border-red-200 dark:border-red-800";
-                feedback.textContent = data.error || 'Failed to send magic link.';
-                feedback.classList.remove('hidden');
-                submitBtn.disabled = false;
-                submitBtn.textContent = 'Send Magic Link';
-            }
-        } catch (err) {
-            feedback.className = "mb-4 p-3 rounded-lg text-[13px] bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-300 border border-red-200 dark:border-red-800";
-            feedback.textContent = 'An error occurred. Please try again.';
-            feedback.classList.remove('hidden');
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Send Magic Link';
-        }
-    }
-    {% endif %}
-</script>
-<!-- Razorpay Checkout JS -->
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-<script src="{% static 'common/js/payments.js' %}"></script>
+{% include 'common/payment_scripts.html' %}
+<script src="{% static 'accounts/js/profile.js' %}"></script>
+<script src="{% static 'common/js/deferred_video.js' %}" defer></script>
 {% endblock %}

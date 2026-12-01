@@ -3,10 +3,10 @@
     "private": true,
     "scripts": {
         "build": "tailwindcss -i frontend/input.css -o apps/common/static/common/css/tailwind.css --minify && cp node_modules/htmx.org/dist/htmx.min.js apps/common/static/common/js/htmx.min.js && cp node_modules/cropperjs/dist/cropper.min.js apps/common/static/common/js/cropper.min.js && cp node_modules/cropperjs/dist/cropper.min.css apps/common/static/common/css/cropper.min.css",
-        "test": "node frontend/tests/unit/payments.test.cjs",
+        "test": "node --test frontend/tests/unit/*.test.cjs",
         "test:e2e": "playwright test",
-        "format": "prettier --write \"frontend/**/*.cjs\" \"frontend/input.css\" \"apps/common/static/common/js/*.js\" \"apps/common/static/common/css/explore.css\" playwright.config.cjs package.json .prettierrc.json",
-        "format:check": "prettier --check \"frontend/**/*.cjs\" \"frontend/input.css\" \"apps/common/static/common/js/*.js\" \"apps/common/static/common/css/explore.css\" playwright.config.cjs package.json .prettierrc.json"
+        "format": "prettier --write \"frontend/**/*.cjs\" \"frontend/input.css\" \"apps/*/static/*/js/**/*.js\" \"apps/common/static/common/css/explore.css\" playwright.config.cjs package.json .prettierrc.json",
+        "format:check": "prettier --check \"frontend/**/*.cjs\" \"frontend/input.css\" \"apps/*/static/*/js/**/*.js\" \"apps/common/static/common/css/explore.css\" playwright.config.cjs package.json .prettierrc.json"
     },
     "devDependencies": {
         "@playwright/test": "1.65.1",

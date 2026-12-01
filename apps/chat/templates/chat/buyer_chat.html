@@ -3,11 +3,6 @@
 
 {% block title %}Chat with {{ creator.user.get_full_name|default:creator.slug }} — Famscribe{% endblock %}
 
-{% block extra_head %}
-<!-- HTMX for live messaging -->
-<script src="{% static 'common/js/htmx.min.js' %}"></script>
-{% endblock %}
-
 {% block content %}
 <div class="max-w-2xl mx-auto py-6 px-4">
 
@@ -73,10 +68,7 @@
 
             <!-- Messages Stream -->
             <div id="chat-scroll-area" class="flex-1 overflow-y-auto p-5 md:p-6 space-y-4 max-h-[460px] min-h-[380px] bg-white dark:bg-zinc-900">
-                <div id="messages-container"
-                     hx-get="{% if active_thread %}{% url 'chat:thread_fragment' active_thread.id %}{% if request.GET.before %}?before={{ request.GET.before|urlencode }}{% endif %}{% endif %}"
-                     hx-trigger="{% if request.GET.before %}load{% else %}every 4s{% endif %}"
-                     hx-swap="innerHTML">
+                <div id="messages-container" {% if active_thread and not request.GET.before %}data-chat-updates-url="{% url 'chat:thread_fragment' active_thread.id %}"{% endif %}>
                     {% include 'chat/includes/message_list.html' with active_thread=active_thread messages_list=messages_list viewer='buyer' %}
                 </div>
             </div>
@@ -132,25 +124,11 @@
 
 </div>
 
-<script>
-    function scrollChatToBottom() {
-        const area = document.getElementById('chat-scroll-area');
-        if (area) {
-            area.scrollTop = area.scrollHeight;
-        }
-    }
-    document.addEventListener("DOMContentLoaded", scrollChatToBottom);
-    document.body.addEventListener('htmx:afterSwap', function(evt) {
-        if (evt.detail.target.id === 'messages-container') {
-            scrollChatToBottom();
-        }
-    });
-</script>
 {% endblock %}
 
 
 {% block extra_scripts %}
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-<script src="{% static 'common/js/payments.js' %}"></script>
+{% if visitor_email %}<script src="{% static 'common/js/chat_updates.js' %}" defer></script>{% endif %}
+{% include 'common/payment_scripts.html' %}
 <script src="{% static 'common/js/buyer_chat.js' %}"></script>
 {% endblock %}

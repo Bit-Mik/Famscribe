@@ -1,4 +1,5 @@
 {% extends "dashboard_base.html" %}
+{% load static %}
 
 {% block title %}Messages — Famscribe Dashboard{% endblock %}
 {% block layout_mode %}{% endblock %}
@@ -91,22 +92,18 @@
 
                 <!-- Chat Messages Scroll Area -->
                 <div id="chat-scroll-area" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 max-h-[460px] min-h-[380px] bg-zinc-50/30 dark:bg-zinc-950/20">
-                    <!-- HTMX Polling Container: re-polls every 4 seconds -->
-                    <div id="messages-container"
-                         hx-get="{% url 'chat:thread_fragment' active_thread.id %}{% if request.GET.before %}?before={{ request.GET.before|urlencode }}{% endif %}"
-                         hx-trigger="{% if request.GET.before %}load{% else %}every 4s{% endif %}"
-                         hx-swap="innerHTML">
+                    <div id="messages-container" {% if not request.GET.before %}data-chat-updates-url="{% url 'chat:thread_fragment' active_thread.id %}"{% endif %}>
                         {% include 'chat/includes/message_list.html' with active_thread=active_thread messages_list=messages_list viewer='creator' %}
                     </div>
                 </div>
 
                 <!-- Reply Composer Bar -->
                 <div class="p-4 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-                    <form id="creator-chat-form"
+                    <form id="creator-chat-form" method="post" action="{% url 'chat:creator_send' active_thread.id %}"
                           hx-post="{% url 'chat:creator_send' active_thread.id %}"
                           hx-target="#messages-container"
                           hx-swap="innerHTML"
-                          hx-on::after-request="if(event.detail.successful){this.reset(); scrollChatToBottom();}"
+                          hx-on::after-request="if(event.detail.successful){this.reset();}"
                           class="flex items-center gap-3">
                         {% csrf_token %}
                         <input type="text"
@@ -143,20 +140,7 @@
 
 </div>
 
-<script>
-    function scrollChatToBottom() {
-        const area = document.getElementById('chat-scroll-area');
-        if (area) {
-            area.scrollTop = area.scrollHeight;
-        }
-    }
-    document.addEventListener("DOMContentLoaded", scrollChatToBottom);
-    document.body.addEventListener('htmx:afterSwap', function(evt) {
-        if (evt.detail.target.id === 'messages-container') {
-            scrollChatToBottom();
-        }
-    });
-</script>
 {% include 'pagination.html' %}
 {% endblock %}
+{% block extra_scripts %}{% if active_thread %}<script src="{% static 'common/js/chat_updates.js' %}" defer></script>{% endif %}{% endblock %}
 

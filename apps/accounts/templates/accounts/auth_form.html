@@ -6,7 +6,7 @@
 <h1 class="text-2xl font-bold mb-6">{{ heading|default:"Account access" }}</h1>
 {% if password_rules %}{% include 'accounts/signin_options.html' %}<p class="text-sm text-zinc-500 mb-6">Or create an account with a password</p>{% elif google_signin_enabled %}{% include 'accounts/signin_options.html' with creator_auth=False %}{% endif %}
 {% if validlink == False %}<p>This recovery link has expired. Request a new one.</p>{% else %}
-<form method="post" class="auth-form space-y-4" {% if password_rules %}data-password-check="{% url 'accounts:password_check' %}"{% endif %}>{% csrf_token %}{% include 'common/form_field_metadata.html' %}{{ form.non_field_errors }}
+<form method="post" class="auth-form space-y-4" {% if password_rules %}data-password-check="{% url 'api_v1:accounts:password_check' %}"{% endif %}>{% csrf_token %}{% include 'common/form_field_metadata.html' %}{{ form.non_field_errors }}
 {% for field in form %}{% if field.is_hidden %}{{ field }}{% else %}
 <div>{{ field.errors }}<label for="{{ field.id_for_label }}" class="block font-medium mb-1">{{ field.label }}</label>{{ field }}
 {% if field.help_text %}<div class="helptext text-sm text-zinc-500 mt-1">{{ field.help_text|safe }}</div>{% endif %}

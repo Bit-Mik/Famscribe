@@ -8,10 +8,18 @@
     let current = 0;
     let opener;
 
+    function releaseVideos() {
+        content.querySelectorAll('video[src]').forEach((video) => {
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+        });
+    }
+
     function show(index) {
         const template = document.getElementById(tiles[index]?.dataset.postPreview);
         if (!template) return false;
-        content.querySelectorAll('video').forEach((video) => video.pause());
+        releaseVideos();
         current = index;
         content.replaceChildren(template.content.cloneNode(true));
         previous.disabled = index === 0;
@@ -67,7 +75,7 @@
     });
     dialog.addEventListener('close', () => {
         if (dialog.open) return;
-        content.querySelectorAll('video').forEach((video) => video.pause());
+        releaseVideos();
         content.replaceChildren();
         opener?.focus({ preventScroll: true });
     });

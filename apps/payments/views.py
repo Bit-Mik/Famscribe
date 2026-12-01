@@ -1,17 +1,20 @@
+"""HTTP adapters for checkout, payment confirmation, and wallet funding."""
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.http import JsonResponse
-from django.shortcuts import get_object_or_404
-from django.utils import timezone
+from django.http import Http404, JsonResponse
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.common.http import request_data
 from apps.common.security import buyer_email, rate_limit
-from apps.payments.gateway import GatewayUnavailable, RazorpayGateway, verify_signature
-from apps.payments.models import Transaction
+from apps.common.utils import money_to_paise
+from apps.content.models import Post
+from apps.payments import checkout, wallet
+from apps.payments.forms import FundingForm
+from apps.payments.gateway import GatewayUnavailable
+from apps.payments.models import Transaction, WalletTopUp
 from apps.payments.presentation import checkout_response
-from apps.payments.services import create_checkout_transaction, process_successful_payment
-from apps.payments.webhooks import razorpay_webhook_view as razorpay_webhook_view
 from apps.products.models import DigitalProduct, MembershipTier
 
 
@@ -25,60 +28,12 @@ def initiate_checkout_view(request):
     if not rate_limit('checkout', email, limit=30, seconds=300):
         return JsonResponse({'error': 'Please wait before trying again.'}, status=429)
     try:
-        data = request_data(request)
-        if bool(data.get('tier_id')) == bool(data.get('product_id')):
-            raise ValidationError('Select one product or membership.')
-        tier = (
-            get_object_or_404(MembershipTier, pk=data['tier_id']) if data.get('tier_id') else None
+        return JsonResponse(
+            checkout_response(checkout.start_checkout(email, request_data(request)))
         )
-        product = (
-            get_object_or_404(DigitalProduct, pk=data['product_id'])
-            if data.get('product_id')
-            else None
-        )
-        renewal_consent_at = None
-        if data.get('auto_renew') == 'yes':
-            if not tier or not settings.WALLET_ENABLED:
-                raise ValidationError('Auto-renew is available only for memberships.')
-            if int(data.get('renewal_price', '-1')) != tier.price_in_paise:
-                raise ValidationError(
-                    'The membership price changed. Review the renewal amount before paying.'
-                )
-            renewal_consent_at = timezone.now()
-        return_post = None
-        if data.get('return_post_id'):
-            from apps.content.models import Post
-
-            if not tier:
-                raise ValidationError('A post must match the selected membership.')
-            return_post = get_object_or_404(
-                Post, pk=data['return_post_id'], tier=tier, creator=tier.creator
-            )
-        if data.get('payment_method') == 'wallet':
-            from apps.payments.wallet import purchase
-
-            result = purchase(
-                email,
-                (tier or product).creator,
-                data.get('request_key'),
-                tier=tier,
-                product=product,
-                expected_amount=int(data.get('expected_amount', '-1')),
-                renewal_consent_at=renewal_consent_at,
-            )
-        else:
-            result = create_checkout_transaction(
-                (tier or product).creator,
-                email,
-                tier=tier,
-                product=product,
-                renewal_consent_at=renewal_consent_at,
-            )
-        if return_post:
-            result['transaction'].return_post = return_post
-            result['transaction'].save(update_fields=['return_post'])
-        return JsonResponse(checkout_response(result))
-    except (ValidationError, ValueError, TypeError) as error:
+    except (DigitalProduct.DoesNotExist, MembershipTier.DoesNotExist, Post.DoesNotExist):
+        raise Http404 from None
+    except (ValidationError, ValueError, TypeError, OverflowError) as error:
         message = error.messages[0] if isinstance(error, ValidationError) else 'Invalid item.'
         return JsonResponse({'error': message}, status=400)
     except GatewayUnavailable:
@@ -95,48 +50,9 @@ def verify_payment_view(request):
     if not rate_limit('payment-verification', email, 60, 300):
         return JsonResponse({'error': 'Please wait before checking another payment.'}, status=429)
     try:
-        data = request_data(request)
-        from apps.payments.models import WalletTopUp
-
-        if (
-            WalletTopUp.objects.filter(order_id=data.get('razorpay_order_id'))
-            .exclude(order_id='')
-            .exists()
-        ):
-            from apps.payments.wallet_views import verify_funding
-
-            return verify_funding(request, data)
-        order_id, payment_id, signature = (
-            data.get(key)
-            for key in ('razorpay_order_id', 'razorpay_payment_id', 'razorpay_signature')
-        )
-        if not all(isinstance(value, str) and value for value in (order_id, payment_id, signature)):
-            raise ValidationError('Missing payment verification details.')
-        txn = get_object_or_404(Transaction, gateway_transaction_id=order_id, buyer_email=email)
-        gateway = RazorpayGateway()
-        gateway.require_config()
-        if not verify_signature(
-            f'{txn.gateway_transaction_id}|{payment_id}'.encode(),
-            signature,
-            settings.RAZORPAY_KEY_SECRET,
-        ):
-            return JsonResponse({'error': 'Invalid payment signature.'}, status=400)
-        payment = gateway.fetch_payment(payment_id)
-        if payment.get('status') == 'authorized':
-            return JsonResponse(
-                {
-                    'success': False,
-                    'pending': True,
-                    'message': 'Payment capture is pending. Check your purchases shortly.',
-                },
-                status=202,
-            )
-        txn = process_successful_payment(order_id, payment)
-        if txn.status != Transaction.Status.SUCCESSFUL:
-            return JsonResponse({'error': 'This payment is refunded or disputed.'}, status=409)
-        return JsonResponse(
-            {'success': True, 'transaction_id': txn.pk, 'reference_id': str(txn.reference_id)}
-        )
+        record, awaiting_capture = checkout.confirm_payment(email, request_data(request))
+    except (Transaction.DoesNotExist, WalletTopUp.DoesNotExist):
+        raise Http404 from None
     except ValidationError as error:
         return JsonResponse({'error': error.messages[0]}, status=400)
     except GatewayUnavailable:
@@ -144,3 +60,64 @@ def verify_payment_view(request):
             {'error': 'Verification is temporarily unavailable. Your payment will be reconciled.'},
             status=503,
         )
+
+    if isinstance(record, WalletTopUp):
+        if awaiting_capture:
+            return JsonResponse(
+                {'pending': True, 'message': 'Funding is awaiting capture.'}, status=202
+            )
+        return JsonResponse({'success': record.status == 'confirmed'})
+    if awaiting_capture:
+        return JsonResponse(
+            {
+                'success': False,
+                'pending': True,
+                'message': 'Payment capture is pending. Check your purchases shortly.',
+            },
+            status=202,
+        )
+    if record.status != Transaction.Status.SUCCESSFUL:
+        return JsonResponse({'error': 'This payment is refunded or disputed.'}, status=409)
+    return JsonResponse(
+        {'success': True, 'transaction_id': record.pk, 'reference_id': str(record.reference_id)}
+    )
+
+
+@require_POST
+def start_funding_view(request):
+    email = buyer_email(request)
+    if not email:
+        return JsonResponse({'error': 'Sign in before adding funds.'}, status=401)
+    if not rate_limit('wallet-fund', email, 10, 3600):
+        return JsonResponse({'error': 'Please wait before adding more funds.'}, status=429)
+    try:
+        form = FundingForm(request_data(request))
+        if not form.is_valid():
+            raise ValidationError('Enter an amount between ₹10 and ₹2,000.')
+        topup = wallet.start_topup(
+            email, money_to_paise(form.cleaned_data['amount']), form.cleaned_data['request_key']
+        )
+    except (ValidationError, ValueError) as error:
+        message = (
+            error.messages[0] if isinstance(error, ValidationError) else 'Invalid funding request.'
+        )
+        return JsonResponse({'error': message}, status=400)
+    except GatewayUnavailable:
+        return JsonResponse(
+            {'error': 'Funding is unavailable. Your wallet has not been credited.'}, status=503
+        )
+    if topup.status == 'confirmed':
+        return JsonResponse({'is_free': True, 'access_url': reverse('wallet:home')})
+    return JsonResponse(
+        {
+            'is_free': False,
+            'order_id': topup.order_id,
+            'amount': topup.amount_paise,
+            'currency': 'INR',
+            'name': 'Famscribe wallet',
+            'description': 'Add prepaid Famscribe credit',
+            'razorpay_key_id': settings.RAZORPAY_KEY_ID,
+            'access_url': reverse('wallet:home'),
+            'status_url': reverse('wallet:topup', args=[topup.reference]),
+        }
+    )

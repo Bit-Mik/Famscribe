@@ -11,50 +11,20 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
-import secrets
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
-from dotenv import load_dotenv
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
+from famscribe_project.config.database import database_settings
+from famscribe_project.config.environment import load_environment, secret_key
+from famscribe_project.config.storage import storage_settings
+
 BASE_DIR = Path(__file__).resolve().parent.parent
-
-# ──────────────────────────────────────────────────────────────
-# LOAD ENVIRONMENT VARIABLES
-# Reads from .env file at project root. In production, set these
-# as real environment variables instead.
-# ──────────────────────────────────────────────────────────────
-APP_ENV = os.environ.get('APP_ENV', 'development')
+APP_ENV = load_environment(BASE_DIR)
 IS_PRODUCTION = APP_ENV == 'production'
 MIN_PAID_PRICE_PAISE = 4900 if IS_PRODUCTION else 1000
-if not IS_PRODUCTION and os.environ.get('LOAD_DOTENV', 'True').lower() == 'true':
-    load_dotenv(BASE_DIR / '.env')
-
-# ──────────────────────────────────────────────────────────────
-# PATH CONFIGURATION
-# Add the 'apps/' directory to Python's module search path.
-# This allows Django to resolve app configs like 'apps.accounts'
-# and lets us use clean imports: `from apps.accounts.models import Creator`
-# ──────────────────────────────────────────────────────────────
-sys.path.insert(0, os.path.join(BASE_DIR, 'apps'))
-
-
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('SECRET_KEY', '')
-if not SECRET_KEY:
-    if IS_PRODUCTION:
-        raise ImproperlyConfigured('SECRET_KEY must be configured in production.')
-    secret_file = BASE_DIR / '.dev-secret'
-    if not secret_file.exists():
-        secret_file.write_text(secrets.token_urlsafe(64))
-        secret_file.chmod(0o600)
-    SECRET_KEY = secret_file.read_text().strip()
+SECRET_KEY = secret_key(BASE_DIR, production=IS_PRODUCTION)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = not IS_PRODUCTION and os.environ.get('DEBUG', 'True').lower() in ('true', '1', 'yes')
@@ -100,6 +70,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'apps.common.api.ApiErrorMiddleware',
 ]
 try:
     import whitenoise  # noqa: F401
@@ -148,18 +119,6 @@ if DEBUG:
         'django.template.loaders.app_directories.Loader',
     ]
 
-
-# Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-# Using SQLite for local development. Switch to PostgreSQL for staging/production.
-
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': os.environ.get('SQLITE_PATH', BASE_DIR / 'db.sqlite3'),
-        'OPTIONS': {'timeout': 30},
-    }
-}
 
 REDIS_URL = os.environ.get('REDIS_URL', '').strip()
 CACHE_PUBLIC_DISCOVERY = bool(REDIS_URL)
@@ -255,76 +214,8 @@ RAZORPAY_ROUTE_ENABLED = os.environ.get('RAZORPAY_ROUTE_ENABLED', 'False').lower
 # STORAGE CONFIGURATION (LOCAL VS CLOUD)
 # ──────────────────────────────────────────────────────────────
 USE_CLOUD_STORAGE = os.environ.get('USE_CLOUD_STORAGE', 'False') == 'True'
-
-if USE_CLOUD_STORAGE:
-    from botocore.config import Config
-
-    # We use django-storages and boto3 to connect to Cloudflare R2.
-    AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID', '')
-    AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY', '')
-    AWS_STORAGE_BUCKET_NAME = os.environ.get('AWS_STORAGE_BUCKET_NAME', '')
-
-    # Cloudflare R2 requires a specific endpoint URL formatted as:
-    # https://<ACCOUNT_ID>.r2.cloudflarestorage.com
-    AWS_S3_ENDPOINT_URL = os.environ.get('AWS_S3_ENDPOINT_URL', '')
-
-    required_r2_settings = (
-        'AWS_ACCESS_KEY_ID',
-        'AWS_SECRET_ACCESS_KEY',
-        'AWS_STORAGE_BUCKET_NAME',
-        'AWS_S3_ENDPOINT_URL',
-    )
-    missing_r2_settings = [
-        name for name in required_r2_settings if not os.environ.get(name, '').strip()
-    ]
-    if missing_r2_settings:
-        raise ImproperlyConfigured(f'Configure R2 settings: {", ".join(missing_r2_settings)}.')
-    try:
-        r2_endpoint = urlsplit(AWS_S3_ENDPOINT_URL)
-    except ValueError:
-        raise ImproperlyConfigured('AWS_S3_ENDPOINT_URL must be an HTTPS endpoint.') from None
-    if r2_endpoint.scheme != 'https' or not r2_endpoint.hostname:
-        raise ImproperlyConfigured('AWS_S3_ENDPOINT_URL must be an HTTPS endpoint.')
-
-    # Mandatory for Cloudflare R2
-    AWS_S3_REGION_NAME = 'auto'
-    AWS_S3_MAX_MEMORY_SIZE = 2 * 1024 * 1024
-
-    # The R2 bucket is private. Application media routes enforce entitlement
-    # and proxy the object; browsers never receive raw storage URLs.
-    AWS_QUERYSTRING_AUTH = True
-    AWS_QUERYSTRING_EXPIRE = 3600  # URLs expire after 1 hour
-
-    STORAGES = {
-        'default': {
-            'BACKEND': 'apps.common.storage.BudgetedR2Storage',
-            'OPTIONS': {
-                # R2 does not support every optional checksum sent by the AWS SDK.
-                'client_config': Config(
-                    signature_version='s3v4',
-                    retries={'total_max_attempts': 1, 'mode': 'standard'},
-                    connect_timeout=5,
-                    read_timeout=15,
-                    s3={'addressing_style': 'path'},
-                    request_checksum_calculation='when_required',
-                    response_checksum_validation='when_required',
-                ),
-            },
-        },
-        'staticfiles': {
-            'BACKEND': 'apps.common.storage.DevelopmentStaticFilesStorage',
-        },
-    }
-else:
-    # Local Development Fallback
-    STORAGES = {
-        'default': {
-            'BACKEND': 'apps.common.storage.PrivateFileSystemStorage',
-        },
-        'staticfiles': {
-            'BACKEND': 'apps.common.storage.DevelopmentStaticFilesStorage',
-        },
-    }
+STORAGES = storage_settings(production=IS_PRODUCTION, cloud_storage=USE_CLOUD_STORAGE)
+DATABASES = database_settings(BASE_DIR, production=IS_PRODUCTION, cloud_storage=USE_CLOUD_STORAGE)
 
 # ──────────────────────────────────────────────────────────────
 # SECURITY CONFIGURATION
@@ -375,59 +266,6 @@ if IS_PRODUCTION:
         raise ImproperlyConfigured('Configure explicit ALLOWED_HOSTS in production.')
     if not PUBLIC_BASE_URL.startswith('https://'):
         raise ImproperlyConfigured('PUBLIC_BASE_URL must use HTTPS in production.')
-    STORAGES['staticfiles']['BACKEND'] = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
-_database_url = os.environ.get('DATABASE_URL', '').strip()
-if _database_url:
-    from psycopg2 import ProgrammingError
-    from psycopg2.extensions import parse_dsn
-
-    try:
-        if not _database_url.startswith(('postgresql://', 'postgres://')):
-            raise ValueError
-        _connection = parse_dsn(_database_url)
-        if not all(_connection.get(key) for key in ('dbname', 'user', 'host')):
-            raise ValueError
-    except (ProgrammingError, ValueError):
-        raise ImproperlyConfigured('DATABASE_URL must be a PostgreSQL connection URL.') from None
-
-    _connection.setdefault('sslmode', 'require')
-    if _connection['sslmode'] not in ('require', 'verify-ca', 'verify-full'):
-        raise ImproperlyConfigured('DATABASE_URL must require TLS (sslmode=require or stronger).')
-    _connection.setdefault('connect_timeout', '5')
-    DATABASES['default'] = {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': _connection.pop('dbname'),
-        'USER': _connection.pop('user'),
-        'PASSWORD': _connection.pop('password', ''),
-        'HOST': _connection.pop('host'),
-        'PORT': _connection.pop('port', ''),
-        'CONN_MAX_AGE': 60,
-        'CONN_HEALTH_CHECKS': True,
-        'DISABLE_SERVER_SIDE_CURSORS': True,  # Compatible with Neon's transaction pooler.
-        'OPTIONS': _connection,
-    }
-elif os.environ.get('DB_ENGINE') == 'postgresql':
-    DATABASES['default'] = {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ['DB_NAME'],
-        'USER': os.environ['DB_USER'],
-        'PASSWORD': os.environ['DB_PASSWORD'],
-        'HOST': os.environ.get('DB_HOST', 'localhost'),
-        'PORT': os.environ.get('DB_PORT', '5432'),
-        'CONN_MAX_AGE': 60,
-        'CONN_HEALTH_CHECKS': True,
-        'OPTIONS': {'connect_timeout': 5},
-    }
-if IS_PRODUCTION and DATABASES['default']['ENGINE'].endswith('sqlite3'):
-    raise ImproperlyConfigured('Use PostgreSQL in production.')
-
-if USE_CLOUD_STORAGE:
-    if DATABASES['default']['ENGINE'] != 'django.db.backends.postgresql':
-        raise ImproperlyConfigured('Cloud storage budgets require a shared PostgreSQL database.')
-    DATABASES['r2_budget'] = {
-        **DATABASES['default'],
-        'TEST': {'MIRROR': 'default'},
-    }
 
 if os.environ.get('TRUST_PROXY', 'False').lower() == 'true':
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

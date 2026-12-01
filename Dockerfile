@@ -20,4 +20,4 @@ RUN SECRET_KEY=static-build-only python manage.py collectstatic --noinput --sett
 USER appuser
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready/', timeout=3)"
-CMD ["gunicorn", "famscribe_project.wsgi:application", "--bind", "0.0.0.0:8080", "--workers", "3", "--timeout", "90"]
+CMD ["python", "scripts/serve_with_video_worker.py", "--workers", "3"]

@@ -15,9 +15,7 @@
         const url = new URL(form.dataset.pageAddressSuggestion, location.origin);
         url.searchParams.set('name', sourceName);
         try {
-            const response = await fetch(url, { signal: controller.signal });
-            if (!response.ok) return;
-            const data = await response.json();
+            const data = await window.FamscribeApi.requestJson(url, { signal: controller.signal });
             if (mode.value === 'automatic' && name.value === sourceName && data.address) {
                 address.value = data.address;
                 address.dispatchEvent(new Event('change', { bubbles: true }));

@@ -5,16 +5,20 @@ from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import skipUnless
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.db.models.deletion import ProtectedError
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from apps.common.test_support import ProjectTestCase
-from apps.content.models import Post
+from apps.content.models import Post, PostVideoJob
 from apps.content.services import can_buyer_view_post
+from apps.content.video_jobs import process_next_video
 from apps.payments.services import process_successful_payment
 from apps.products.services import archive_listing
 
@@ -85,6 +89,29 @@ class ContentTests(ProjectTestCase):
         self.assertEqual(self.post.media_type, 'video/webm')
         self.assertFalse(self.post.media_is_image)
 
+    def test_admin_video_upload_queues_an_unpublished_post(self):
+        self.user.is_staff = self.user.is_superuser = True
+        self.user.save(update_fields=['is_staff', 'is_superuser'])
+        self.client.force_login(self.user)
+        with patch('apps.content.media.subprocess.run', side_effect=AssertionError('web encoding')):
+            response = self.client.post(
+                reverse('admin:content_post_add'),
+                {
+                    'creator': self.creator.pk,
+                    'tier': self.tier.pk,
+                    'title': 'Admin video',
+                    'body': 'Queued by staff.',
+                    'media_file': SimpleUploadedFile(
+                        'admin.mp4', b'\x00\x00\x00\x18ftypisom\x00\x00\x00\x00isommp42'
+                    ),
+                    '_save': 'Save',
+                },
+            )
+        self.assertEqual(response.status_code, 302)
+        post = Post.objects.get(title='Admin video')
+        self.assertFalse(post.is_published)
+        self.assertEqual(post.video_job.status, PostVideoJob.Status.QUEUED)
+
     @skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg is required')
     def test_post_video_is_smaller_and_served_privately_as_mp4(self):
         with TemporaryDirectory() as folder:
@@ -122,17 +149,35 @@ class ContentTests(ProjectTestCase):
             )
             original = source.read_bytes()
             self.client.force_login(self.user)
-            response = self.client.post(
-                reverse('content:post_list'),
-                {
-                    'title': 'Optimized video',
-                    'body': 'Members only',
-                    'tier': self.tier.pk,
-                    'media_file': SimpleUploadedFile('original.mov', original),
-                },
-            )
+            with patch(
+                'apps.content.media.subprocess.run', side_effect=AssertionError('web encoding')
+            ):
+                response = self.client.post(
+                    reverse('content:post_list'),
+                    {
+                        'title': 'Optimized video',
+                        'body': 'Members only',
+                        'tier': self.tier.pk,
+                        'media_file': SimpleUploadedFile('original.mov', original),
+                    },
+                )
             self.assertEqual(response.status_code, 302)
             post = Post.objects.get(title='Optimized video')
+            source_name = post.video_job.source.name
+            upload_storage = post.video_job.source.storage
+            self.assertFalse(post.is_published)
+            self.assertContains(self.client.get(response.url), 'Video queued')
+            self.assertEqual(self.client.get(upload_storage.url(source_name)).status_code, 404)
+            self.assertEqual(
+                self.client.get(
+                    reverse('accounts:post_detail', args=[self.creator.slug, post.pk])
+                ).status_code,
+                404,
+            )
+            call_command('process_post_videos')
+            post.refresh_from_db()
+            self.assertTrue(post.is_published)
+            self.assertFalse(upload_storage.exists(source_name))
             self.assertEqual(post.media_type, 'video/mp4')
             response = self.client.get(post.media_file.url)
             self.assertEqual(response.status_code, 200)
@@ -164,6 +209,19 @@ class ContentTests(ProjectTestCase):
             self.assertLessEqual(max(video['width'], video['height']), 1280)
             self.assertAlmostEqual(float(metadata['format']['duration']), 1, delta=0.1)
             self.assertEqual(Client().get(post.media_file.url).status_code, 404)
+            self.assertEqual(
+                Client().get(post.video_poster.url, HTTP_RANGE='bytes=0-5').status_code, 404
+            )
+            poster = self.client.get(post.video_poster.url)
+            self.assertEqual(poster['Content-Type'], 'image/webp')
+            self.assertEqual(poster['Cache-Control'], 'private, no-store')
+            with post.video_poster.open('rb') as file, Image.open(file) as image:
+                self.assertLessEqual(image.width, 480)
+                self.assertLessEqual(image.height, 270)
+            partial = self.client.get(post.media_file.url, HTTP_RANGE='bytes=7-31')
+            self.assertEqual(partial.status_code, 206)
+            self.assertEqual(partial['Content-Range'], f'bytes 7-31/{len(compressed)}')
+            self.assertEqual(b''.join(partial.streaming_content), compressed[7:32])
 
     @skipUnless(shutil.which('ffprobe'), 'FFprobe is required')
     def test_signature_only_video_is_rejected_without_publishing_a_post(self):
@@ -178,8 +236,57 @@ class ContentTests(ProjectTestCase):
                 ),
             },
         )
-        self.assertContains(response, 'The video could not be processed.')
-        self.assertFalse(Post.objects.filter(title='Invalid video').exists())
+        self.assertEqual(response.status_code, 302)
+        call_command('process_post_videos')
+        draft = Post.objects.get(title='Invalid video')
+        self.assertFalse(draft.is_published)
+        self.assertEqual(draft.video_job.status, PostVideoJob.Status.FAILED)
+        self.assertFalse(draft.video_job.source)
+        self.assertContains(self.client.get(response.url), 'The video could not be processed.')
+        self.assertNotContains(
+            Client().get(reverse('accounts:creator_profile', args=[self.creator.slug])),
+            'Invalid video',
+        )
+
+    def test_replacement_keeps_the_current_post_visible_and_retries_temporary_failures(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse('content:post_edit', args=[self.post.pk]),
+            {
+                'title': 'Replacement video',
+                'body': 'Revised copy',
+                'tier': self.tier.pk,
+                'media_file': SimpleUploadedFile(
+                    'replacement.mp4', b'\x00\x00\x00\x18ftypisom\x00\x00\x00\x00isommp42'
+                ),
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.title, 'Private post')
+        self.assertTrue(self.post.is_published)
+        job = self.post.video_job
+        source_name = job.source.name
+        with (
+            patch('apps.content.video_jobs.process_video', side_effect=OSError('temporary')),
+            self.assertLogs('apps.content.video_jobs', level='ERROR'),
+        ):
+            self.assertTrue(process_next_video())
+        job.refresh_from_db()
+        self.assertEqual(job.attempts, 1)
+        self.assertEqual(job.status, PostVideoJob.Status.QUEUED)
+        self.assertTrue(job.source.storage.exists(source_name))
+        self.assertFalse(process_next_video())
+        PostVideoJob.objects.filter(pk=job.pk).update(available_at=timezone.now())
+        with patch(
+            'apps.content.video_jobs.process_video', side_effect=lambda source, _: (source, None)
+        ):
+            call_command('process_post_videos')
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.title, 'Replacement video')
+        self.assertEqual(self.post.media_file.name, source_name)
+        self.assertTrue(job.source.storage.exists(source_name))
+        self.assertFalse(PostVideoJob.objects.filter(pk=job.pk).exists())
 
     def test_edit_form_retains_archived_gate(self):
         from apps.content.forms import PostForm

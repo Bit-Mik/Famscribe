@@ -1,0 +1,8 @@
+{% with job=post.video_job %}
+{% if job and job.status != 'finished' %}
+    <p class="mt-2 text-sm text-zinc-700 dark:text-zinc-300" role="status">
+        <strong>{{ job.get_status_display }}.</strong>
+        {% if job.error %}{{ job.error }}{% elif post.is_published %}The current post is still visible.{% else %}The post will publish when processing finishes.{% endif %}
+    </p>
+{% endif %}
+{% endwith %}

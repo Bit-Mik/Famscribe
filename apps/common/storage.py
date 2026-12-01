@@ -149,18 +149,22 @@ class BudgetedR2Storage(PrivateS3Storage):
         r2_budget.confirm_upload(key)
         return cleaned
 
-    def _open(self, name, mode='rb'):
-        if mode != 'rb':
-            raise ValueError('R2 files can only be opened for binary reads.')
-        cleaned = clean_name(name)
-        key = self._normalize_name(cleaned)
+    def get_object(self, name, *, byte_range=None):
+        key = self._normalize_name(clean_name(name))
+        options = {'Range': byte_range} if byte_range else {}
         try:
-            obj = self.connection.meta.client.get_object(Bucket=self.bucket_name, Key=key)
+            return self.connection.meta.client.get_object(
+                Bucket=self.bucket_name, Key=key, **options
+            )
         except ClientError as error:
             if error.response['ResponseMetadata']['HTTPStatusCode'] == 404:
                 raise FileNotFoundError(name) from error
             raise
 
+    def _open(self, name, mode='rb'):
+        if mode != 'rb':
+            raise ValueError('R2 files can only be opened for binary reads.')
+        obj = self.get_object(name)
         target = SpooledTemporaryFile(max_size=self.max_memory_size)
         try:
             with closing(obj['Body']) as body:
@@ -169,7 +173,7 @@ class BudgetedR2Storage(PrivateS3Storage):
         except BaseException:
             target.close()
             raise
-        return File(target, name=cleaned)
+        return File(target, name=clean_name(name))
 
     def delete(self, name):
         key = self._normalize_name(clean_name(name))

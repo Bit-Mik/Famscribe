@@ -2,9 +2,10 @@ from urllib.parse import urlencode
 
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.http import HttpResponseForbidden, JsonResponse
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.models import Creator
@@ -13,7 +14,6 @@ from apps.chat.models import ChatMessage, ChatThread
 from apps.common.security import buyer_email, creator_required, owns_creator, rate_limit
 from apps.payments.gateway import GatewayUnavailable
 from apps.payments.presentation import checkout_response
-from apps.payments.services import create_checkout_transaction
 
 
 def message_window(thread, before=None):
@@ -126,27 +126,9 @@ def buyer_send_message_view(request, creator_slug):
     if not rate_limit('buyer-message', email, 30, 60):
         return JsonResponse({'error': 'Please wait before sending more messages.'}, status=429)
     try:
-        if request.POST.get('transaction_id'):
-            raise ValidationError('Message delivery is completed by the verified payment service.')
-        body = request.POST.get('body', '').strip()
-        if not body or len(body) > 2000:
-            raise ValidationError('Messages must contain 1–2000 characters.')
-        if services.get_message_cost_paise(creator, email) > 0:
-            if request.POST.get('payment_method') == 'wallet':
-                from apps.payments.wallet import purchase
-
-                result = purchase(
-                    email,
-                    creator,
-                    request.POST.get('request_key'),
-                    message_body=body,
-                    expected_amount=int(request.POST.get('expected_amount', '-1')),
-                )
-            else:
-                result = create_checkout_transaction(creator, email, message_body=body)
-            return JsonResponse(checkout_response(result), status=202)
-        thread = services.get_or_create_thread(creator, email, request.POST.get('buyer_name', ''))
-        services.post_chat_message(thread, ChatMessage.Sender.BUYER, body)
+        thread, checkout = services.send_buyer_message(creator, email, request.POST)
+        if checkout is not None:
+            return JsonResponse(checkout_response(checkout), status=202)
     except (ValidationError, ValueError) as error:
         return JsonResponse(
             {
@@ -163,15 +145,41 @@ def buyer_send_message_view(request, creator_slug):
     return redirect('chat:buyer_chat', creator_slug=creator.slug)
 
 
+@never_cache
 @require_GET
 def thread_messages_fragment(request, thread_id):
-    thread = get_object_or_404(ChatThread.objects.select_related('creator'), pk=thread_id)
+    thread = get_object_or_404(ChatThread.objects.select_related('creator__user'), pk=thread_id)
     if owns_creator(request, thread.creator_id):
         viewer = 'creator'
     elif buyer_email(request) == thread.buyer_email:
         viewer = 'buyer'
     else:
         return HttpResponseForbidden('This conversation is private.')
+    if 'after' in request.GET:
+        after = request.GET['after']
+        if (
+            not after.isascii()
+            or not after.isdecimal()
+            or len(after) > 19
+            or int(after) > 2**63 - 1
+            or 'before' in request.GET
+        ):
+            return HttpResponseBadRequest('Invalid message cursor.')
+        rows = list(thread.messages.filter(pk__gt=int(after)).order_by('pk')[:50])
+        if not rows:
+            return HttpResponse(status=204)
+        unread = [row.pk for row in rows if row.sender_type != viewer and not row.is_read]
+        if unread:
+            thread.messages.filter(pk__in=unread, is_read=False).update(is_read=True)
+        return render(
+            request,
+            'chat/includes/message_items.html',
+            {
+                'active_thread': thread,
+                'messages_list': rows,
+                'viewer': viewer,
+            },
+        )
     services.mark_thread_read(thread, viewer)
     return render(
         request,

@@ -1,5 +1,7 @@
 from unittest.mock import patch
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.chat.models import ChatMessage, ChatThread
@@ -107,3 +109,24 @@ class ChatTests(ProjectTestCase):
         response = self.client.get(reverse('chat:buyer_chat', args=[self.creator.slug]))
         self.assertContains(response, 'Verify email and start chatting')
         self.assertNotContains(response, 'name="buyer_email"')
+
+    def test_incremental_poll_returns_only_new_rows_and_idle_poll_does_not_write(self):
+        thread = get_or_create_thread(self.creator, self.email)
+        earlier = post_chat_message(thread, 'creator', 'Previous reply')
+        newer = post_chat_message(thread, 'creator', 'Newest reply')
+        url = reverse('chat:thread_fragment', args=[thread.pk])
+        self.assertEqual(self.client.get(url, {'after': earlier.pk}).status_code, 403)
+        self.signin()
+        result = self.client.get(url, {'after': earlier.pk})
+        self.assertNotContains(result, earlier.body)
+        self.assertContains(result, newer.body)
+        newer.refresh_from_db()
+        earlier.refresh_from_db()
+        self.assertTrue(newer.is_read)
+        self.assertFalse(earlier.is_read)
+        with CaptureQueriesContext(connection) as queries:
+            idle = self.client.get(url, {'after': newer.pk})
+        self.assertEqual(idle.status_code, 204)
+        self.assertFalse(idle.content)
+        self.assertFalse(any(row['sql'].lstrip().startswith('UPDATE') for row in queries))
+        self.assertEqual(self.client.get(url, {'after': 2**63}).status_code, 400)

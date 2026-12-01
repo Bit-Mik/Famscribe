@@ -1,0 +1,64 @@
+{% load l10n %}
+    {% for msg in messages_list %}
+        {% if viewer == 'creator' %}
+            {% if msg.sender_type == 'creator' %}
+                <!-- Creator outgoing bubble -->
+                <div data-message-id="{{ msg.pk|unlocalize }}" class="flex justify-end">
+                    <div class="max-w-[80%] md:max-w-[70%]">
+                        <div class="bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900 rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm shadow-sm break-words whitespace-pre-wrap">
+                            {{ msg.body }}
+                        </div>
+                        <p class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-1 text-right">
+                            {{ msg.created_at|date:"M d, g:i a" }}
+                        </p>
+                    </div>
+                </div>
+            {% else %}
+                <!-- Creator viewing Buyer incoming bubble -->
+                <div data-message-id="{{ msg.pk|unlocalize }}" class="flex justify-start">
+                    <div class="max-w-[80%] md:max-w-[70%]">
+                        <div class="bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700/60 rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm shadow-sm break-words whitespace-pre-wrap">
+                            {{ msg.body }}
+                        </div>
+                        <p class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-1 text-left flex items-center gap-1.5">
+                            <span>{{ active_thread.buyer_name|default:active_thread.buyer_email }}</span>
+                            <span>•</span>
+                            <span>{{ msg.created_at|date:"M d, g:i a" }}</span>
+                            {% if msg.is_paid %}
+                            <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold tracking-wider uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">Paid</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+            {% endif %}
+        {% else %}
+            <!-- Buyer view -->
+            {% if msg.sender_type == 'buyer' %}
+                <!-- Buyer outgoing bubble -->
+                <div data-message-id="{{ msg.pk|unlocalize }}" class="flex justify-end">
+                    <div class="max-w-[80%] md:max-w-[70%]">
+                        <div class="bg-zinc-900 text-zinc-50 dark:bg-zinc-100 dark:text-zinc-900 rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm shadow-sm break-words whitespace-pre-wrap">
+                            {{ msg.body }}
+                        </div>
+                        <p class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-1 text-right">
+                            {{ msg.created_at|date:"M d, g:i a" }}
+                        </p>
+                    </div>
+                </div>
+            {% else %}
+                <!-- Buyer viewing Creator incoming bubble -->
+                <div data-message-id="{{ msg.pk|unlocalize }}" class="flex justify-start">
+                    <div class="max-w-[80%] md:max-w-[70%]">
+                        <div class="bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-700/60 rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm shadow-sm break-words whitespace-pre-wrap">
+                            {{ msg.body }}
+                        </div>
+                        <p class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-1 text-left flex items-center gap-1.5">
+                            <span class="font-medium text-zinc-700 dark:text-zinc-300">{{ active_thread.creator.user.get_full_name|default:active_thread.creator.slug }}</span>
+                            <span>•</span>
+                            <span>{{ msg.created_at|date:"M d, g:i a" }}</span>
+                        </p>
+                    </div>
+                </div>
+            {% endif %}
+        {% endif %}
+{% endfor %}

@@ -17,7 +17,7 @@
         <h1 class="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">Digital Products</h1>
         <p class="text-[14px] text-zinc-500 dark:text-zinc-400 mt-1">Sell digital files, presets, guides, and downloads directly to your audience.</p>
     </div>
-    <button onclick="openProductModal()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-[13px] font-bold rounded-xl hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-all shadow-sm cursor-pointer self-start sm:self-auto">
+    <button type="button" disabled data-open-product-modal class="inline-flex items-center gap-2 px-4 py-2.5 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 text-[13px] font-bold rounded-xl hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-all shadow-sm cursor-pointer self-start sm:self-auto">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         <span>Add Product</span>
     </button>
@@ -68,13 +68,13 @@
         </div>
         {% endfor %}
     {% else %}
-        <div data-upload-launch role="button" tabindex="0" aria-label="Upload your first digital product" class="col-span-1 md:col-span-2 lg:col-span-3 cursor-pointer p-12 border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl text-center bg-zinc-50 dark:bg-zinc-900/20">
-            <div class="w-12 h-12 bg-zinc-100 dark:bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-4">
+        <button type="button" disabled data-upload-launch aria-label="Upload your first digital product" class="col-span-1 md:col-span-2 lg:col-span-3 cursor-pointer p-12 border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl text-center bg-zinc-50 dark:bg-zinc-900/20">
+            <span class="w-12 h-12 bg-zinc-100 dark:bg-zinc-800 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg class="w-6 h-6 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-            </div>
-            <p class="text-zinc-900 dark:text-zinc-100 font-semibold text-[15px]">Drop your first digital product here</p>
-            <p class="text-zinc-500 dark:text-zinc-400 text-[13px] mt-1">Choose a file or drag one here to start. Images, documents, ZIP, video and audio are welcome.</p>
-        </div>
+            </span>
+            <span class="block text-zinc-900 dark:text-zinc-100 font-semibold text-[15px]">Drop your first digital product here</span>
+            <span class="block text-zinc-500 dark:text-zinc-400 text-[13px] mt-1">Choose a file or drag one here to start. Images, documents, ZIP, video and audio are welcome.</span>
+        </button>
     {% endif %}
 </div>
 
@@ -88,7 +88,7 @@
                 <h3 id="product-modal-title" class="text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">New Digital Product</h3>
                 <p class="text-[13px] text-zinc-500 mt-0.5">Upload a file to sell to your audience.</p>
             </div>
-            <button type="button" aria-label="Close product form" onclick="closeProductModal()" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors">
+            <button type="button" disabled data-close-product-modal aria-label="Close product form" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 p-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -143,7 +143,7 @@
             <p data-product-form-error role="alert" class="field-error px-6">{{ form.non_field_errors|join:" " }}</p>
             <!-- Modal Footer (Inside form) -->
             <div class="p-5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/30 flex justify-end gap-3 shrink-0">
-                <button type="button" onclick="closeProductModal()" class="px-5 py-2.5 text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 rounded-md transition-colors">
+                <button type="button" disabled data-close-product-modal class="px-5 py-2.5 text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 rounded-md transition-colors">
                     Cancel
                 </button>
                 <button type="submit" data-product-submit class="px-6 py-2.5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-md font-bold text-[13px] hover:bg-zinc-800 dark:hover:bg-zinc-200 transition-colors shadow-sm">

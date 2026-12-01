@@ -1,33 +1,19 @@
 (() => {
     if (window.FamscribePayments) return;
-    async function jsonRequest(url, payload, csrf) {
-        const response = await fetch(url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
-            body: JSON.stringify(payload),
-        });
-        let data;
-        try {
-            data = await response.json();
-        } catch (_) {
-            throw new Error(
-                'The server could not complete this request. Please try again shortly.',
-            );
-        }
-        if (!response.ok) {
-            const error = new Error(data.error || 'This request could not be completed.');
-            error.signinRequired = !!data.signin_required;
-            throw error;
-        }
-        return data;
-    }
-    function pay(data, csrf, email = '') {
-        if (data.is_free) return Promise.resolve(data);
+    const { postJson } = window.FamscribeApi;
+    const verificationUrl = document.currentScript.dataset.verificationUrl;
+    const gatewayReady =
+        document.readyState === 'loading'
+            ? new Promise((resolve) => {
+                  document.addEventListener('DOMContentLoaded', resolve, { once: true });
+              })
+            : Promise.resolve();
+
+    async function pay(data, csrf, email = '') {
+        if (data.is_free) return data;
+        if (!window.Razorpay) await gatewayReady;
         if (!window.Razorpay)
-            return Promise.reject(
-                new Error('The payment screen could not load. Refresh and try again.'),
-            );
+            throw new Error('The payment screen could not load. Refresh and try again.');
         return new Promise((resolve, reject) => {
             let submitted = false;
             let lastFailure = 'Payment cancelled. Your draft is saved.';
@@ -48,7 +34,7 @@
                 handler: async (response) => {
                     submitted = true;
                     try {
-                        const verified = await jsonRequest('/payments/verify/', response, csrf);
+                        const verified = await postJson(verificationUrl, response, csrf);
                         if (!verified.success)
                             throw new Error(verified.message || 'Payment confirmation is pending.');
                         resolve(verified);
@@ -67,5 +53,5 @@
             checkout.open();
         });
     }
-    window.FamscribePayments = { jsonRequest, pay };
+    window.FamscribePayments = { pay };
 })();

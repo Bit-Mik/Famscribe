@@ -7,6 +7,7 @@ One account to discover creators, buy content, manage memberships and publish yo
 - [Launch readiness: database, banking, staging and domain](docs/plans/LAUNCH_READINESS_PLAN.md)
 - [Development and verification](DOCUMENTATION.md)
 - [Code structure and engineering rules](docs/ARCHITECTURE.md)
+- [Versioned JSON API](docs/API.md)
 - [Authentication and Auth0 setup](docs/setup/AUTHENTICATION.md)
 - [Local Docker staging](deploy/README.md)
 - [Next development phase](docs/plans/NEXT_PHASE_PLAN.md)

@@ -2,11 +2,12 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
+from django.http import Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_safe
 
+from apps.common.media_delivery import serve_file
 from apps.common.security import creator_required
 from apps.common.utils import money_to_paise, product_upload_policy
 from apps.common.views import can_download_product
@@ -172,9 +173,8 @@ def product_delete_view(request, product_id):
     return archive_view(request, DigitalProduct, product_id, 'products:product_list')
 
 
+@require_safe
 def download_product_view(request, product_id):
-    from pathlib import Path
-
     product = get_object_or_404(
         DigitalProduct.objects.select_related('creator__user'), pk=product_id
     )
@@ -182,14 +182,6 @@ def download_product_view(request, product_id):
         return HttpResponseForbidden('Sign in with the verified email used for this purchase.')
     if not product.digital_file:
         raise Http404
-    try:
-        response = FileResponse(
-            product.digital_file.open('rb'),
-            as_attachment=True,
-            filename=Path(product.digital_file.name).name,
-        )
-    except (OSError, FileNotFoundError):
-        raise Http404
-    response['Cache-Control'] = 'private, no-store'
-    response['X-Content-Type-Options'] = 'nosniff'
-    return response
+    return serve_file(
+        request, product.digital_file.storage, product.digital_file.name, attachment=True
+    )

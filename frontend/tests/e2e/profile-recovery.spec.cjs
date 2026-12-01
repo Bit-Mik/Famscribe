@@ -49,12 +49,13 @@ async function signin(page, email) {
     await page.goto(link);
 }
 
+function paidMembershipButton(page) {
+    return page.locator('#tab-content-memberships').getByRole('button', { name: /99\.00/ });
+}
+
 async function openPaidMembership(page) {
     await page.goto('/creator/demo-creator/#memberships');
-    await page
-        .locator('#tab-content-memberships button[onclick^="openCheckout"]')
-        .filter({ hasText: '99.00' })
-        .click();
+    await paidMembershipButton(page).click();
 }
 
 test('dismissed profile checkout reuses its original order and recovery link', async ({
@@ -99,16 +100,15 @@ test('uncertain payment state stays with its item when a buyer opens another che
     await page.locator('#tab-btn-products').click();
     const productId = fixtures().products['Studio handbook'].id;
     await page
-        .locator(`#tab-content-products button[onclick^="openProductCheckout(${productId},"]`)
+        .locator(
+            `#tab-content-products button[data-checkout-kind="product"][data-item-id="${productId}"]`,
+        )
         .click();
     await expect(page.locator('#checkout-form button[type="submit"]')).toBeEnabled();
     await expect(page.locator('#purchase-recovery')).toBeHidden();
     await page.getByRole('button', { name: 'Close checkout' }).click();
     await page.locator('#tab-btn-memberships').click();
-    await page
-        .locator('#tab-content-memberships button[onclick^="openCheckout"]')
-        .filter({ hasText: '99.00' })
-        .click();
+    await paidMembershipButton(page).click();
     await expect(page.locator('#checkout-form button[type="submit"]')).toBeDisabled();
     await expect(page.locator('#purchase-recovery a')).toHaveAttribute('href', original);
 });
@@ -117,9 +117,7 @@ test('profile checkout and sign-in dialogs contain focus and restore it on Escap
     page,
 }) => {
     await page.goto('/creator/demo-creator/#memberships');
-    const launcher = page
-        .locator('#tab-content-memberships button[onclick^="openCheckout"]')
-        .filter({ hasText: '99.00' });
+    const launcher = paidMembershipButton(page);
     await launcher.click();
     const dialog = page.getByRole('dialog', { name: 'Checkout', exact: true });
     await expect(dialog).toBeVisible();
@@ -179,7 +177,7 @@ test('a delayed order stays with the checkout that started it', async ({ page },
     await expect(page.locator('#purchase-recovery')).toBeHidden();
     expect(await page.evaluate(() => window.paymentOpens)).toBe(0);
     await page.getByRole('button', { name: 'Close checkout' }).click();
-    await page.locator('#tab-content-memberships button').filter({ hasText: '99.00' }).click();
+    await paidMembershipButton(page).click();
     await expect(page.locator('#checkout-form button[type="submit"]')).toBeEnabled();
     await expect(page.locator('#checkout-auto-renew')).not.toBeChecked();
     await page.locator('#checkout-form button[type="submit"]').click();

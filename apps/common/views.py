@@ -3,10 +3,11 @@ from pathlib import Path
 
 from django.core.files.storage import default_storage
 from django.db.models import Q
-from django.http import FileResponse, Http404
-from django.views.decorators.http import require_GET
+from django.http import Http404
+from django.views.decorators.http import require_safe
 
 from apps.accounts.models import Creator
+from apps.common.media_delivery import serve_file
 from apps.common.security import buyer_email, owns_creator
 from apps.content.models import Post
 from apps.content.services import can_buyer_view_post
@@ -31,7 +32,7 @@ def can_download_product(request, product):
     )
 
 
-@require_GET
+@require_safe
 def media_view(request, name):
     if not name or '..' in Path(name).parts or name.startswith('/') or '\\' in name:
         raise Http404
@@ -69,7 +70,10 @@ def media_view(request, name):
             force_download = product.digital_file.name == name
         else:
             post = (
-                Post.objects.select_related('tier', 'creator__user').filter(media_file=name).first()
+                Post.objects.published()
+                .select_related('tier', 'creator__user')
+                .filter(Q(media_file=name) | Q(video_poster=name))
+                .first()
             )
             if post:
                 allowed = owns_creator(request, post.creator_id) or can_buyer_view_post(
@@ -87,16 +91,9 @@ def media_view(request, name):
                     force_download = True
     if not allowed:
         raise Http404
-    try:
-        file = default_storage.open(name, 'rb')
-    except (FileNotFoundError, OSError):
-        raise Http404
     mime = mimetypes.guess_type(name)[0] or 'application/octet-stream'
     if not (mime.startswith('image/') or mime.startswith('video/')):
         force_download = True
-    response = FileResponse(
-        file, as_attachment=force_download, filename=Path(name).name, content_type=mime
+    return serve_file(
+        request, default_storage, name, attachment=force_download, content_type=mime, public=public
     )
-    response['Cache-Control'] = 'public, max-age=300' if public else 'private, no-store'
-    response['X-Content-Type-Options'] = 'nosniff'
-    return response

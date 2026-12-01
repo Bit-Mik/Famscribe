@@ -102,12 +102,12 @@ test('public responses and protected media do not disclose gated content', async
     await expect(
         page.getByText('Explore the sample profile, join the free community', { exact: false }),
     ).toBeVisible();
+    await page.getByRole('button', { name: 'Memberships', exact: true }).click();
+    const cover = page.locator('#tab-content-memberships img[alt="Studio Cover"]');
+    await expect(cover).toHaveAttribute('loading', 'lazy');
+    await cover.scrollIntoViewIfNeeded();
     await expect
-        .poll(() =>
-            page
-                .locator('#tab-content-memberships img[alt="Studio Cover"]')
-                .evaluate((image) => image.complete && image.naturalWidth > 0),
-        )
+        .poll(() => cover.evaluate((image) => image.complete && image.naturalWidth > 0))
         .toBe(true);
     await expect(page.locator('body')).not.toContainText(
         'This sample post is available only to active Studio members.',

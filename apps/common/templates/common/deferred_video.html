@@ -1,0 +1,13 @@
+<div data-deferred-video class="w-full">
+    <div class="relative aspect-video overflow-hidden rounded-md bg-zinc-900 text-white">
+        <video controls playsinline preload="none" hidden class="h-full w-full object-contain" aria-label="{{ post.title }}"></video>
+        <a data-play-video href="{{ post.media_file.url }}" class="absolute inset-0" aria-label="Play video for {{ post.title }}">
+            {% if post.video_poster %}<img src="{{ post.video_poster.url }}" width="480" height="270" loading="lazy" decoding="async" alt="" class="absolute inset-0 h-full w-full object-contain">{% endif %}
+            <span class="absolute left-1/2 top-1/2 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-black/75 px-5 py-2.5 text-sm font-semibold">
+                <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                Play video
+            </span>
+        </a>
+    </div>
+    <p data-video-error hidden role="status" class="mt-2 text-sm text-zinc-600 dark:text-zinc-300">Playback failed. <a class="underline" href="{{ post.media_file.url }}">Open video file</a></p>
+</div>

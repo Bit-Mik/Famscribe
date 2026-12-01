@@ -31,23 +31,16 @@
         timer = setTimeout(async () => {
             controller = new AbortController();
             try {
-                const response = await fetch(form.dataset.passwordCheck, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    cache: 'no-store',
-                    signal: controller.signal,
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': form.elements.csrfmiddlewaretoken.value,
-                    },
-                    body: JSON.stringify({
+                const data = await window.FamscribeApi.postJson(
+                    form.dataset.passwordCheck,
+                    {
                         password: fields[0].value,
                         username: fields[2].value,
                         email: fields[3].value,
-                    }),
-                });
-                if (!response.ok) throw new Error('Check unavailable');
-                const data = await response.json();
+                    },
+                    form.elements.csrfmiddlewaretoken.value,
+                    { cache: 'no-store', signal: controller.signal },
+                );
                 if (current !== revision) return;
                 data.rules.forEach((rule) => setRule(rule.id, rule.satisfied === true));
                 matching();

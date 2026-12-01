@@ -1,36 +1,41 @@
 (() => {
     const form = document.querySelector('[data-live-funding]');
     if (!form) return;
+    const button = form.querySelector('button');
+    const status = form.querySelector('[data-funding-status]');
+    const request = window.FamscribeState.submission();
     let order;
+
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const button = form.querySelector('button');
-        const status = form.querySelector('[data-funding-status]');
+        if (!request.start()) return;
         button.disabled = true;
+        let submitted = false;
         try {
-            order =
-                order ||
-                (await window.FamscribePayments.jsonRequest(
-                    '/wallet/fund/',
-                    {
-                        amount: form.elements.amount.value,
-                        request_key: form.elements.request_key.value,
-                    },
-                    form.elements.csrfmiddlewaretoken.value,
-                ));
+            const csrf = form.elements.csrfmiddlewaretoken.value;
+            order ||= await window.FamscribeApi.postJson(
+                form.dataset.fundingUrl,
+                {
+                    amount: form.elements.amount.value,
+                    request_key: form.elements.request_key.value,
+                },
+                csrf,
+            );
             form.elements.amount.readOnly = true;
-            await window.FamscribePayments.pay(order, form.elements.csrfmiddlewaretoken.value);
+            await window.FamscribePayments.pay(order, csrf);
+            submitted = true;
             location.assign(order.access_url);
         } catch (error) {
-            status.textContent = error.message;
-            if (order?.status_url) {
-                const link = document.createElement('a');
-                link.href = order.status_url;
-                link.textContent = 'Check this funding request';
-                link.className = 'underline';
-                status.append(' ', link);
-            }
-            button.disabled = !!error.paymentSubmitted;
+            submitted ||= !!error.paymentSubmitted;
+            window.FamscribeFeedback.showStatus(
+                status,
+                error.message,
+                order?.status_url,
+                'Check this funding request',
+            );
+        } finally {
+            request.finish(submitted);
+            button.disabled = request.submitted;
         }
     });
 })();

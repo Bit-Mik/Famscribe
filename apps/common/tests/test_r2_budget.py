@@ -9,10 +9,11 @@ from botocore.config import Config
 from botocore.exceptions import EndpointConnectionError
 from django.core.files.base import ContentFile
 from django.db import connections, transaction
-from django.test import TransactionTestCase, skipUnlessDBFeature
+from django.test import RequestFactory, TransactionTestCase, override_settings, skipUnlessDBFeature
 from urllib3.response import HTTPResponse
 
 from apps.common import r2_budget
+from apps.common.media_delivery import serve_file
 from apps.common.models import R2BucketBudget, R2StoredObject
 from apps.common.storage import BudgetedR2Storage
 
@@ -45,6 +46,7 @@ class R2BudgetTests(TransactionTestCase):
         self.requests.append(request)
         status = 200
         payload = b''
+        headers = {}
         if 'list-type=2' in request.url:
             entry = '<Contents><Key>untracked</Key></Contents>' if self.bucket_object else ''
             payload = f'<ListBucketResult>{entry}</ListBucketResult>'.encode()
@@ -59,12 +61,15 @@ class R2BudgetTests(TransactionTestCase):
             status = 404
         elif request.method == 'GET':
             payload = b'abc'
+            if request.headers.get('Range') == b'bytes=1-2':
+                status, payload = 206, payload[1:]
+                headers['Content-Range'] = 'bytes 1-2/3'
         elif request.method == 'PUT' and self.fail_upload:
             raise EndpointConnectionError(endpoint_url=request.url)
         return AWSResponse(
             request.url,
             status,
-            {'Content-Length': str(len(payload))},
+            {'Content-Length': str(len(payload)), **headers},
             HTTPResponse(body=BytesIO(payload), preload_content=False),
         )
 
@@ -87,9 +92,7 @@ class R2BudgetTests(TransactionTestCase):
         self.assertEqual(list(budget.operations_by_day.values()), [[5, 0]])
         self.assertEqual(len(self.requests), 5)
 
-    @patch.object(r2_budget, 'MAX_BYTES', 3)
-    @patch.object(r2_budget, 'MAX_CLASS_A', 4)
-    @patch.object(r2_budget, 'MAX_CLASS_B', 5)
+    @override_settings(R2_BUDGET_LIMITS={'bytes': 3, 'class_a': 4, 'class_b': 5})
     def test_put_get_and_delete_obey_the_caps_before_sending(self):
         self.storage.verify_empty_bucket()
         name = self.storage.save('digital_products/file.txt', ContentFile(b'abc'))
@@ -130,6 +133,23 @@ class R2BudgetTests(TransactionTestCase):
         with self.assertRaises(r2_budget.R2BudgetExceeded):
             self.storage.delete(key)
         self.assertEqual(len(self.requests), sent)
+
+    @override_settings(R2_BUDGET_LIMITS={'class_b': 1})
+    def test_http_range_streams_one_budgeted_object_request(self):
+        self.storage.verify_empty_bucket()
+        sent = len(self.requests)
+        request = RequestFactory().get('/media/video.mp4', HTTP_RANGE='bytes=1-2')
+        response = serve_file(request, self.storage, 'video.mp4', content_type='video/mp4')
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(response['Content-Range'], 'bytes 1-2/3')
+        self.assertEqual(response.file_to_stream.tell(), 0)
+        self.assertEqual(b''.join(response.streaming_content), b'bc')
+        response.close()
+        self.assertEqual(len(self.requests), sent + 1)
+        self.assertEqual(self.requests[-1].headers['Range'], b'bytes=1-2')
+        with self.assertRaisesMessage(r2_budget.R2BudgetExceeded, 'request limit'):
+            serve_file(request, self.storage, 'video.mp4', content_type='video/mp4')
+        self.assertEqual(len(self.requests), sent + 1)
 
     @patch.object(r2_budget, 'MAX_CLASS_B', 1)
     def test_operation_limits_roll_over_without_a_calendar_month_reset(self):

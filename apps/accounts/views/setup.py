@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -12,14 +12,13 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from apps.accounts.account_modes import creator_account
-from apps.accounts.authentication.accounts import member_account
 from apps.accounts.authentication.sessions import creator_session
-from apps.accounts.models import Creator
 from apps.accounts.page_addresses import (
     is_slug_available,
     page_address_prefix,
     suggest_page_address,
 )
+from apps.accounts.services.creator_setup import create_creator_profile
 from apps.common.security import buyer_email, rate_limit
 
 
@@ -91,22 +90,6 @@ def page_address_suggestion_view(request):
         return JsonResponse({'error': error.messages[0]}, status=400)
 
 
-def _create_creator(user, form):
-    address = form.cleaned_data['page_address']
-    for attempt in range(3):
-        try:
-            with transaction.atomic():
-                return Creator.objects.create(user=user, slug=address, bio=form.cleaned_data['bio'])
-        except IntegrityError:
-            if (
-                not form.automatic_address
-                or attempt == 2
-                or not Creator.objects.filter(slug=address).exists()
-            ):
-                raise
-            address = suggest_page_address(form.cleaned_data['name'])
-
-
 @never_cache
 def setup_view(request):
     email = buyer_email(request)
@@ -132,29 +115,13 @@ def setup_view(request):
             form.add_error(None, 'Please wait before trying again.')
         else:
             try:
-                with transaction.atomic():
-                    user = member_account(email)
-                    if not user:
-                        raise ValidationError(
-                            'This account needs review before a creator page can be added. Contact support.'
-                        )
-                    from django.contrib.auth.models import User
-
-                    user = User.objects.select_for_update().get(pk=user.pk)
-                    existing = Creator.objects.filter(user=user).first()
-                    if existing:
-                        if existing.closed_at or existing.signup_pending:
-                            raise ValidationError(
-                                'This creator page is unavailable. Contact support before starting another page.'
-                            )
-                    else:
-                        parts = form.cleaned_data['name'].split(' ', 1)
-                        user.first_name, user.last_name = (
-                            parts[0],
-                            parts[1] if len(parts) > 1 else '',
-                        )
-                        user.save(update_fields=['first_name', 'last_name'])
-                        _create_creator(user, form)
+                user = create_creator_profile(
+                    email,
+                    name=form.cleaned_data['name'],
+                    address=form.cleaned_data['page_address'],
+                    bio=form.cleaned_data['bio'],
+                    automatic_address=form.automatic_address,
+                )
                 creator_session(
                     request,
                     user,

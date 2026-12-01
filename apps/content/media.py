@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import TemporaryUploadedFile
 
 from apps.common.utils import (
@@ -22,12 +23,52 @@ def prepare_post_media(upload, creator):
     suffix = Path(upload.name).suffix.lower()
     if suffix in IMAGE_EXTENSIONS:
         return compress_image_to_webp(upload, watermark=f'famscribe.com/creator/{creator.slug}')
-    if suffix in VIDEO_FORMATS:
-        return compress_post_video(upload, VIDEO_FORMATS[suffix])
     return upload
 
 
-def compress_post_video(upload, input_format):
+def video_poster(source, input_options):
+    try:
+        frame = subprocess.run(
+            [
+                'ffmpeg',
+                '-v',
+                'error',
+                '-nostdin',
+                '-threads',
+                '1',
+                '-filter_threads',
+                '1',
+                *input_options,
+                '-max_pixels',
+                '20000000',
+                '-i',
+                str(source),
+                '-map',
+                '0:V:0',
+                '-frames:v',
+                '1',
+                '-vf',
+                "scale='min(480,iw)':'min(270,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+                '-c:v',
+                'libwebp',
+                '-quality',
+                '74',
+                '-f',
+                'webp',
+                'pipe:1',
+            ],
+            check=True,
+            timeout=5,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return ContentFile(frame, name='poster.webp') if frame else None
+
+
+def process_video(upload, original_name):
+    input_format = VIDEO_FORMATS[Path(original_name).suffix.lower()]
     result = TemporaryUploadedFile(Path(upload.name).stem + '.mp4', 'video/mp4', 0, None)
     try:
         with TemporaryDirectory(prefix='famscribe-post-video-') as directory:
@@ -70,12 +111,13 @@ def compress_post_video(upload, input_format):
                 for stream in videos
             ):
                 raise ValidationError('Video frames must contain at most 20 million pixels.')
+            poster = video_poster(source, input_options)
             if len(videos) > 1 or any(
                 stream.get('codec_type') in ('subtitle', 'attachment')
                 or stream.get('disposition', {}).get('attached_pic')
                 for stream in streams
             ):
-                return upload  # Preserve embedded captions, artwork, and alternate video tracks.
+                return upload, poster  # Preserve captions, artwork, and alternate video tracks.
 
             subprocess.run(
                 [
@@ -138,17 +180,15 @@ def compress_post_video(upload, input_format):
         if not result.size:
             raise ValidationError('The video could not be processed.')
         if result.size >= upload.size:
-            return upload
+            return upload, poster
         result.seek(0)
         compressed, result = result, None
-        return compressed
-    except FileNotFoundError as error:
-        raise ValidationError('Video processing is temporarily unavailable.') from error
+        return compressed, poster
     except subprocess.TimeoutExpired as error:
         raise ValidationError(
             'Video processing took too long. Try a shorter or smaller clip.'
         ) from error
-    except (subprocess.CalledProcessError, OSError, ValueError) as error:
+    except (subprocess.CalledProcessError, ValueError) as error:
         raise ValidationError(
             'The video could not be processed. Try exporting it as MP4.'
         ) from error

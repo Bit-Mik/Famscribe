@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}{{ post.title }} — {{ creator.user.get_full_name|default:creator.slug }}{% endblock %}
 {% block meta_description %}{% if post.public_teaser %}{{ post.public_teaser|truncatechars:160 }}{% else %}A post by {{ creator.user.get_full_name|default:creator.slug }} on Famscribe.{% endif %}{% endblock %}
 {% block extra_head %}<link rel="canonical" href="{{ canonical_url }}">{% endblock %}
@@ -9,7 +10,7 @@
 {% if unlocked %}
 {% if owner %}<p class="text-sm text-zinc-500">You’re viewing your own post.</p>{% endif %}
 <div class="whitespace-pre-wrap leading-relaxed">{{ post.body }}</div>
-{% if post.media_file %}<div>{% if post.media_type %}<video controls playsinline class="w-full rounded-xl"><source src="{{ post.media_file.url }}" type="{{ post.media_type }}"></video>{% elif post.media_is_image %}<img class="max-w-full rounded-xl" src="{{ post.media_file.url }}" alt="{{ post.title }}">{% else %}<a class="underline" href="{{ post.media_file.url }}">Download attachment</a>{% endif %}</div>{% endif %}
+{% if post.media_file %}<div>{% if post.media_type %}{% include 'common/deferred_video.html' %}{% elif post.media_is_image %}<img class="max-w-full rounded-xl" src="{{ post.media_file.url }}" alt="{{ post.title }}">{% else %}<a class="underline" href="{{ post.media_file.url }}">Download attachment</a>{% endif %}</div>{% endif %}
 {% else %}
 {% if post.public_teaser %}<p class="whitespace-pre-wrap leading-relaxed">{{ post.public_teaser }}</p>{% endif %}
 <section class="border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 sm:p-8 space-y-4" data-locked-post>
@@ -18,3 +19,4 @@
 </section>{% endif %}
 <div class="flex flex-wrap gap-4 text-sm"><a class="underline" href="{% url 'help' %}">Membership help</a><a class="underline" href="{% url 'support' %}">Get support</a></div>
 </article>{% endblock %}
+{% block extra_scripts %}{% if unlocked and post.media_type %}<script src="{% static 'common/js/deferred_video.js' %}" defer></script>{% endif %}{% endblock %}

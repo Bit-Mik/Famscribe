@@ -7,8 +7,7 @@
     <title>{% block title %}Dashboard — Famscribe{% endblock %}</title>
     {% include 'common/brand_icons.html' %}
 
-    <!-- ── Prevent FOUC: Apply saved theme BEFORE render ─────── -->
-    <script src="{% static 'common/js/theme_init.js' %}"></script>
+    {% include 'common/client_head.html' %}
 
     <!-- HTMX for Seamless Transitions -->
     <script src="{% static 'common/js/htmx.min.js' %}"></script>
@@ -59,8 +58,7 @@
 
     {% include 'common/site_footer.html' %}
 
-    {% include 'common/form_validation.html' %}
-    {% include 'common/notifications.html' %}
+    {% include 'common/client_scripts.html' %}
     {% block extra_scripts %}{% endblock %}
 
     <!-- Theme Toggle & Dropdown Scripts -->
@@ -69,10 +67,10 @@
     <!-- HTMX Scroll Management -->
     <script>
         document.addEventListener('htmx:beforeRequest', function() {
-            sessionStorage.setItem("htmxScrollPos", window.scrollY);
+            window.FamscribeState.session.set("htmxScrollPos", window.scrollY);
         });
         document.addEventListener('htmx:afterSwap', function() {
-            const scrollPos = sessionStorage.getItem("htmxScrollPos");
+            const scrollPos = window.FamscribeState.session.get("htmxScrollPos");
             if (scrollPos) {
                 window.scrollTo(0, parseInt(scrollPos, 10));
             }

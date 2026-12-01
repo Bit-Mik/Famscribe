@@ -354,7 +354,7 @@ def get_dashboard_overview(creator):
     recent_threads = threads.order_by('-updated_at')[:3]
 
     # Recent posts
-    recent_posts = creator.posts.order_by('-created_at')[:3]
+    recent_posts = creator.posts.published().order_by('-created_at')[:3]
 
     # Bank account
     bank_account = getattr(creator, 'bank_account', None)

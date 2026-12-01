@@ -1,14 +1,15 @@
 from uuid import uuid4
 
 from django.contrib.auth.models import User
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.test import Client, override_settings
 from django.urls import reverse
 
 from apps.accounts.models import BuyerIdentity, Creator
 from apps.accounts.page_addresses import RESERVED_SLUGS, is_slug_available, suggest_page_address
 from apps.accounts.services import generate_magic_link_token
-from apps.accounts.views.setup import CreatorSetupForm, _create_creator
+from apps.accounts.services.creator_setup import create_creator_profile
+from apps.accounts.views.setup import CreatorSetupForm
 from apps.common.test_support import ProjectTestCase
 from apps.payments import wallet
 
@@ -152,9 +153,16 @@ class UnifiedAccountTests(ProjectTestCase):
         self.assertTrue(form.is_valid(), form.errors)
         competitor = User.objects.create_user('address-competitor')
         Creator.objects.create(user=competitor, slug=form.cleaned_data['page_address'])
-        target = User.objects.create_user('address-target')
-        with transaction.atomic():
-            creator = _create_creator(target, form)
+        target = User.objects.create_user('address-target', email='address-target@example.test')
+        user = create_creator_profile(
+            target.email,
+            name=form.cleaned_data['name'],
+            address=form.cleaned_data['page_address'],
+            bio=form.cleaned_data['bio'],
+            automatic_address=form.automatic_address,
+        )
+        self.assertEqual(user, target)
+        creator = Creator.objects.get(user=target)
         self.assertNotEqual(creator.slug, 'member-artist')
         self.assertTrue(creator.slug.startswith('member-artist-'))
         self.assertEqual(Creator.objects.filter(user=target).count(), 1)
@@ -166,7 +174,14 @@ class UnifiedAccountTests(ProjectTestCase):
             user=User.objects.create_user('custom-competitor'), slug='custom-studio'
         )
         with self.assertRaises(IntegrityError):
-            _create_creator(User.objects.create_user('custom-target'), custom)
+            create_creator_profile(
+                'custom-target@example.test',
+                name=custom.cleaned_data['name'],
+                address=custom.cleaned_data['page_address'],
+                bio=custom.cleaned_data['bio'],
+                automatic_address=custom.automatic_address,
+            )
+        self.assertFalse(User.objects.filter(email='custom-target@example.test').exists())
 
     def test_password_login_supports_email_defaults_to_member_and_staff_uses_admin_only(self):
         result = self.client.post(

@@ -2,11 +2,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
-function setup(fetchResult = { success: true }) {
-    let options, listener, fetchOptions;
+function setup(fetchResult = { success: true }, documentOptions = {}) {
+    let options, listener, fetchOptions, fetchUrl;
     const context = {
         window: {},
+        document: {
+            currentScript: { dataset: { verificationUrl: '/api/v1/payments/verify/' } },
+            ...documentOptions,
+        },
         fetch: async (url, opts) => {
+            fetchUrl = url;
             fetchOptions = opts;
             return { ok: true, json: async () => fetchResult };
         },
@@ -21,9 +26,11 @@ function setup(fetchResult = { success: true }) {
         open() {}
     };
     vm.createContext(context);
+    vm.runInContext(fs.readFileSync('apps/common/static/common/js/core/api.js', 'utf8'), context);
     vm.runInContext(fs.readFileSync('apps/common/static/common/js/payments.js', 'utf8'), context);
     return {
         api: context.window.FamscribePayments,
+        postJson: context.window.FamscribeApi.postJson,
         context,
         get options() {
             return options;
@@ -33,6 +40,9 @@ function setup(fetchResult = { success: true }) {
         },
         get fetchOptions() {
             return fetchOptions;
+        },
+        get fetchUrl() {
+            return fetchUrl;
         },
     };
 }
@@ -51,6 +61,7 @@ test('captured payment is verified with CSRF before success', async () => {
         razorpay_signature: 'sig',
     });
     assert.equal((await result).success, true);
+    assert.equal(s.fetchUrl, '/api/v1/payments/verify/');
     assert.equal(s.fetchOptions.headers['X-CSRFToken'], 'csrf');
     assert.equal(s.options.prefill.email, 'fan@example.com');
 });
@@ -99,6 +110,23 @@ test('missing provider script reports a recoverable error', async () => {
     delete s.context.window.Razorpay;
     await assert.rejects(s.api.pay(order, 'csrf'), /could not load/);
 });
+test('a paid checkout waits for the deferred gateway to initialize', async () => {
+    const events = new EventTarget();
+    const s = setup(undefined, {
+        readyState: 'loading',
+        addEventListener: events.addEventListener.bind(events),
+    });
+    const gateway = s.context.window.Razorpay;
+    delete s.context.window.Razorpay;
+    const result = s.api.pay(order, 'csrf');
+    assert.equal(s.options, undefined);
+
+    s.context.window.Razorpay = gateway;
+    events.dispatchEvent(new Event('DOMContentLoaded'));
+    await new Promise(setImmediate);
+    await s.options.handler({});
+    assert.equal((await result).success, true);
+});
 test('failed checkout requires sign-in without authenticating submitted email', async () => {
     const s = setup();
     s.context.fetch = async () => ({
@@ -106,7 +134,7 @@ test('failed checkout requires sign-in without authenticating submitted email', 
         json: async () => ({ signin_required: true, error: 'Verify email' }),
     });
     await assert.rejects(
-        s.api.jsonRequest('/payments/checkout/', { product_id: 1 }, 'csrf'),
+        s.postJson('/api/v1/payments/checkout/', { product_id: 1 }, 'csrf'),
         (e) => e.signinRequired,
     );
 });
@@ -130,7 +158,7 @@ test('invalid server response reports an error instead of claiming success', asy
         },
     });
     await assert.rejects(
-        s.api.jsonRequest('/payments/checkout/', {}, 'csrf'),
+        s.postJson('/api/v1/payments/checkout/', {}, 'csrf'),
         /server could not complete/,
     );
 });

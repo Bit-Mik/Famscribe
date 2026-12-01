@@ -27,10 +27,10 @@
         attributeFilter: ['aria-invalid'],
     });
 
-    window.openProductModal = () => {
-        const backdrop = document.getElementById('product-modal-backdrop');
-        const modal = document.getElementById('product-modal');
-        if (!backdrop || !modal) return;
+    const backdrop = document.getElementById('product-modal-backdrop');
+    const modal = document.getElementById('product-modal');
+
+    function openProductModal() {
         previousFocus = document.activeElement;
         backdrop.classList.remove('hidden');
         void backdrop.offsetWidth;
@@ -38,21 +38,19 @@
         modal.classList.remove('scale-95', 'opacity-0');
         document.body.style.overflow = 'hidden';
         form.elements.title.focus();
-    };
-    window.closeProductModal = () => {
-        const backdrop = document.getElementById('product-modal-backdrop');
-        if (!backdrop || sending) return;
+    }
+    function closeProductModal() {
+        if (sending) return;
         backdrop.classList.add('hidden', 'opacity-0');
-        document.getElementById('product-modal').classList.add('scale-95', 'opacity-0');
+        modal.classList.add('scale-95', 'opacity-0');
         document.body.style.overflow = '';
         previousFocus?.focus();
-    };
-    const backdrop = document.getElementById('product-modal-backdrop');
+    }
     backdrop?.addEventListener('click', (event) => {
-        if (event.target === backdrop) window.closeProductModal();
+        if (event.target === backdrop) closeProductModal();
     });
     backdrop?.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') window.closeProductModal();
+        if (event.key === 'Escape') closeProductModal();
         if (event.key !== 'Tab') return;
         const focusable = [
             ...backdrop.querySelectorAll('button, input, textarea, [tabindex="0"]'),
@@ -232,21 +230,15 @@
     }
     const launch = document.querySelector('[data-upload-launch]');
     if (launch) {
-        const pick = () => {
-            window.openProductModal();
+        launch.addEventListener('click', () => {
+            openProductModal();
             form.elements.digital_file.click();
-        };
-        launch.addEventListener('click', pick);
-        launch.addEventListener('keydown', (event) => {
-            if (['Enter', ' '].includes(event.key)) {
-                event.preventDefault();
-                pick();
-            }
         });
         attachDrop(launch, (files) => {
-            window.openProductModal();
+            openProductModal();
             receiveFiles(form.elements.digital_file, files);
         });
+        launch.disabled = false;
     }
     document.addEventListener('dragover', (event) => {
         if (event.dataTransfer.types.includes('Files')) event.preventDefault();
@@ -264,20 +256,20 @@
         syncSubmit();
         formError.textContent = '';
         try {
-            const response = await fetch(form.action || location.href, {
+            const data = await window.FamscribeApi.requestJson(form.action || location.href, {
                 method: 'POST',
                 body: new FormData(form),
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
             });
-            const data = await response.json();
-            if (response.ok && data.success) {
-                location.assign(data.redirect_url || '/dashboard/products/');
-                return;
-            }
+            if (!data.success)
+                throw new Error(data.error || 'Your product could not be saved. Please try again.');
+            location.assign(data.redirect_url || '/dashboard/products/');
+        } catch (error) {
+            const fieldErrors = Object.entries(error.payload?.errors || {});
             let first;
-            for (const [name, errors] of Object.entries(data.errors || {})) {
+            for (const [name, errors] of fieldErrors) {
                 const field = form.elements.namedItem(name);
-                const message = errors.join(' ');
+                const message = Array.isArray(errors) ? errors.join(' ') : String(errors);
                 if (field?.setCustomValidity) {
                     field.setCustomValidity(message);
                     validation.setError(field, message);
@@ -285,21 +277,23 @@
                 } else window.FamscribeNotifications.show(message);
             }
             first?.focus();
-            if (!Object.keys(data.errors || {}).length)
-                window.FamscribeNotifications.show(
-                    'Your product could not be saved. Please try again.',
-                );
-        } catch {
-            window.FamscribeNotifications.show(
-                'Your product could not be saved. Check your connection and try again.',
-            );
+            if (!fieldErrors.length) window.FamscribeNotifications.show(error.message);
         } finally {
             sending = false;
             syncSubmit();
         }
     });
+    const openButton = document.querySelector('[data-open-product-modal]');
+    if (openButton) {
+        openButton.addEventListener('click', openProductModal);
+        openButton.disabled = false;
+    }
+    for (const button of document.querySelectorAll('[data-close-product-modal]')) {
+        button.addEventListener('click', closeProductModal);
+        button.disabled = false;
+    }
     if (backdrop && !backdrop.classList.contains('hidden')) {
-        window.openProductModal();
+        openProductModal();
         form.querySelector('[aria-invalid="true"]')?.focus();
     }
     syncSubmit();

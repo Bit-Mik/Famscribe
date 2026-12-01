@@ -29,9 +29,10 @@ os.environ.update(
     EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
     PAYOUTS_ENABLED='False',
     RAZORPAY_ROUTE_ENABLED='False',
-    USE_CLOUD_STORAGE='False',
 )
 
 from .settings import *  # noqa: E402,F401,F403
+
+R2_BUDGET_LIMITS = {'bytes': 500_000_000, 'class_a': 50_000, 'class_b': 500_000}
 
 MIDDLEWARE.insert(1, 'apps.common.http.StagingAccessMiddleware')

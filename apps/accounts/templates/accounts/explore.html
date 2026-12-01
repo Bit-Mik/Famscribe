@@ -69,7 +69,7 @@
                 {% if post.media_is_image %}
                 <img class="explore-tile-media" src="{{ post.media_file.url }}" alt="{{ post.title }}" loading="lazy" decoding="async">
                 {% elif post.media_type %}
-                <video class="explore-tile-media" muted playsinline preload="metadata" aria-hidden="true" tabindex="-1" {% if post.creator.banner_image %}poster="{{ post.creator.banner_image.url }}"{% endif %}><source src="{{ post.media_file.url }}" type="{{ post.media_type }}"></video>
+                {% if post.video_poster %}<img class="explore-tile-media" src="{{ post.video_poster.url }}" alt="" width="480" height="270" loading="lazy" decoding="async">{% endif %}
                 <span class="explore-video-play" aria-hidden="true"><svg class="explore-icon"><use href="#explore-play"/></svg></span>
                 {% else %}
                 <div class="explore-note-content"><span class="explore-note-label">A note from {{ post.creator.user.first_name|default:post.creator.slug }}</span><h3>{{ post.title }}</h3><p>{{ post.body|truncatewords:30 }}</p><span class="explore-note-read">Read the story <span aria-hidden="true">↗</span></span></div>
@@ -97,7 +97,7 @@
     <template id="preview-{{ post.pk }}">
         <div class="explore-preview-layout {% if not post.media_is_image and not post.media_type %}explore-preview-text-only{% endif %}">
             {% if post.media_is_image %}<div class="explore-preview-media"><img src="{{ post.media_file.url }}" alt="{{ post.title }}"></div>
-            {% elif post.media_type %}<div class="explore-preview-media"><video controls playsinline preload="metadata"><source src="{{ post.media_file.url }}" type="{{ post.media_type }}">Your browser cannot play this video. <a href="{{ post.media_file.url }}">Download video</a></video></div>{% endif %}
+            {% elif post.media_type %}<div class="explore-preview-media">{% include 'common/deferred_video.html' %}</div>{% endif %}
             <div class="explore-preview-details">
                 <a class="explore-preview-creator" href="{% url 'accounts:creator_profile' post.creator.slug %}"><span class="explore-avatar">{% if post.creator.profile_picture %}<img src="{{ post.creator.profile_picture.url }}" alt="">{% else %}{{ post.creator.user.get_full_name|default:post.creator.slug|first|upper }}{% endif %}</span><span><strong>{{ post.creator.user.get_full_name|default:post.creator.slug }}</strong><span>@{{ post.creator.slug }}</span></span></a>
                 <div class="explore-preview-copy"><span class="explore-preview-date">Public post · {{ post.created_at|date:'M j, Y' }}</span><h2 id="explore-preview-title">{{ post.title }}</h2><p>{{ post.body }}</p>{% if post.media_file and not post.media_type and not post.media_is_image %}<a class="explore-attachment" href="{{ post.media_file.url }}">Download attachment ↗</a>{% endif %}</div>
@@ -113,4 +113,4 @@
     </dialog>
 </div>
 {% endblock %}
-{% block extra_scripts %}<script src="{% static 'common/js/explore.js' %}" defer></script>{% endblock %}
+{% block extra_scripts %}<script src="{% static 'common/js/explore.js' %}" defer></script><script src="{% static 'common/js/deferred_video.js' %}" defer></script>{% endblock %}

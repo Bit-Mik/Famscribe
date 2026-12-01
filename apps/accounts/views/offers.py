@@ -26,7 +26,9 @@ def post_link(post):
 @require_GET
 def post_detail_view(request, slug, post_id):
     post = get_object_or_404(
-        Post.objects.select_related('creator__user', 'tier'), pk=post_id, creator__slug=slug
+        Post.objects.published().select_related('creator__user', 'tier'),
+        pk=post_id,
+        creator__slug=slug,
     )
     email = buyer_email(request)
     owner = owns_creator(request, post.creator_id)
@@ -43,6 +45,7 @@ def post_detail_view(request, slug, post_id):
     # Strip protected values from the presentation object, including metadata and media URLs.
     if not unlocked:
         post.body, post.media_file = '', None
+        post.video_poster = ''
     return render(
         request,
         'accounts/post_detail.html',
@@ -85,7 +88,10 @@ def membership_detail_view(request, slug, tier_id):
     if request.GET.get('post'):
         try:
             target = get_object_or_404(
-                Post, pk=int(request.GET['post']), creator=tier.creator, tier=tier
+                Post.objects.published(),
+                pk=int(request.GET['post']),
+                creator=tier.creator,
+                tier=tier,
             )
         except (ValueError, TypeError):
             raise Http404
@@ -93,7 +99,10 @@ def membership_detail_view(request, slug, tier_id):
     access_url = post_link(target) if target else membership_url
     next_url = membership_url + ('?' + urlencode({'post': target.pk}) if target else '')
     posts = Paginator(
-        tier.posts.order_by('-created_at', '-pk').values('pk', 'title', 'public_teaser'), 24
+        tier.posts.published()
+        .order_by('-created_at', '-pk')
+        .values('pk', 'title', 'public_teaser'),
+        24,
     ).get_page(request.GET.get('page'))
     return render(
         request,
@@ -104,9 +113,9 @@ def membership_detail_view(request, slug, tier_id):
             'benefits': [line.strip() for line in tier.benefits.splitlines() if line.strip()],
             'posts': posts,
             'page_query': urlencode({'post': target.pk}) if target else '',
-            'samples': tier.creator.posts.filter(tier__isnull=True).order_by('-created_at', '-pk')[
-                :3
-            ]
+            'samples': tier.creator.posts.published()
+            .filter(tier__isnull=True)
+            .order_by('-created_at', '-pk')[:3]
             if tier.creator.is_available
             else [],
             'current': current,

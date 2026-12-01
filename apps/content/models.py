@@ -1,8 +1,14 @@
 from pathlib import Path
 
 from django.db import models
+from django.utils import timezone
 
 from apps.common.utils import IMAGE_EXTENSIONS, VIDEO_TYPES, validate_post_file
+
+
+class PostQuerySet(models.QuerySet):
+    def published(self):
+        return self.filter(is_published=True)
 
 
 class Post(models.Model):
@@ -26,8 +32,12 @@ class Post(models.Model):
     media_file = models.FileField(
         upload_to='post_media/', validators=[validate_post_file], null=True, blank=True
     )
+    video_poster = models.ImageField(upload_to='post_posters/', blank=True)
+    is_published = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = PostQuerySet.as_manager()
 
     class Meta:
         ordering = ['-created_at']
@@ -48,3 +58,28 @@ class Post(models.Model):
         return bool(
             self.media_file and Path(self.media_file.name).suffix.lower() in IMAGE_EXTENSIONS
         )
+
+
+class PostVideoJob(models.Model):
+    class Status(models.TextChoices):
+        QUEUED = 'queued', 'Video queued'
+        PROCESSING = 'processing', 'Processing video'
+        FAILED = 'failed', 'Video processing failed'
+        FINISHED = 'finished', 'Video ready'
+
+    post = models.OneToOneField(
+        Post, on_delete=models.SET_NULL, null=True, related_name='video_job'
+    )
+    source = models.FileField(upload_to='post_video_uploads/', blank=True)
+    draft = models.JSONField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.QUEUED)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    available_at = models.DateTimeField(default=timezone.now)
+    error = models.TextField(blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['status', 'available_at'], name='post_video_work_idx')]
+
+    @property
+    def in_progress(self):
+        return self.status in (self.Status.QUEUED, self.Status.PROCESSING)

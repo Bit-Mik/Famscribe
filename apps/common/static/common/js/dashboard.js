@@ -29,10 +29,10 @@ if (!window.famscribeDashboardAttached) {
             const html = document.documentElement;
             if (html.classList.contains('dark')) {
                 html.classList.remove('dark');
-                localStorage.setItem('famscribe-theme', 'light');
+                window.FamscribeState.local.set('famscribe-theme', 'light');
             } else {
                 html.classList.add('dark');
-                localStorage.setItem('famscribe-theme', 'dark');
+                window.FamscribeState.local.set('famscribe-theme', 'dark');
             }
             return;
         }

@@ -33,7 +33,7 @@ def creator_profile_view(request, slug):
         else set()
     )
     posts_page = Paginator(
-        Post.objects.filter(creator=creator).select_related('tier').order_by('-created_at', '-pk'),
+        creator.posts.published().select_related('tier').order_by('-created_at', '-pk'),
         20,
     ).get_page(request.GET.get('posts_page'))
     feed_data = []
@@ -42,6 +42,7 @@ def creator_profile_view(request, slug):
         if not unlocked:
             post.body = ''
             post.media_file = None
+            post.video_poster = ''
         feed_data.append({'post': post, 'is_unlocked': unlocked})
     owned_ids = (
         set(
@@ -98,7 +99,8 @@ def explore_view(request):
     if selected not in {key for key, _, _ in filters}:
         selected = 'all'
     public_posts = (
-        Post.objects.filter(
+        Post.objects.published()
+        .filter(
             tier__isnull=True,
             creator__user__is_active=True,
             creator__closed_at__isnull=True,
@@ -111,7 +113,9 @@ def explore_view(request):
         Creator.objects.filter(
             user__is_active=True, closed_at__isnull=True, suspended_at__isnull=True
         )
-        .filter(Q(tiers__is_active=True) | Q(posts__isnull=False) | Q(products__is_active=True))
+        .filter(
+            Q(tiers__is_active=True) | Q(posts__is_published=True) | Q(products__is_active=True)
+        )
         .distinct()
         .select_related('user')
         .order_by('-created_at', '-pk')
