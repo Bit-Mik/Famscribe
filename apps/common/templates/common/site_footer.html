@@ -1,0 +1,9 @@
+<footer class="shrink-0 border-t border-zinc-100 dark:border-zinc-900">
+    <div class="max-w-5xl mx-auto px-5 py-8 text-center">
+        <div class="flex items-center justify-center gap-2 text-xs text-zinc-400 dark:text-zinc-600">
+            <span>Powered by</span>
+            <a href="{% url 'home' %}" class="inline-flex opacity-70 hover:opacity-100 transition-opacity">{% include 'common/brand_wordmark.html' with brand_size='small' %}</a>
+        </div>
+        <p class="mt-4 text-sm text-zinc-500"><a class="underline" href="{% url 'pricing' %}">Pricing and fees</a> · <a class="underline" href="{% url 'help' %}">Help</a> · <a class="underline" href="{% url 'support' %}">Support</a></p>
+    </div>
+</footer>

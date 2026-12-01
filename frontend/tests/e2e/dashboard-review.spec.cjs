@@ -61,7 +61,14 @@ test('wordmark follows the theme across public, creator and admin pages', async 
         const icon = await page.locator('link[rel="icon"]').getAttribute('href');
         expect((await page.request.get(icon)).ok()).toBe(true);
     }
+    const navigation = page.getByRole('navigation', { name: 'Site navigation' });
+    const footer = page.getByRole('contentinfo');
+    const publicHeaderHeight = (await navigation.boundingBox()).height;
+    const publicFooterText = await footer.innerText();
+
     await loginCreator(page, fixtures().credentials.creator);
+    expect((await navigation.boundingBox()).height).toBe(publicHeaderHeight);
+    await expect(footer).toHaveText(publicFooterText);
     await expect(page.locator('nav [data-brand-wordmark] img:visible')).toHaveJSProperty(
         'naturalWidth',
         560,

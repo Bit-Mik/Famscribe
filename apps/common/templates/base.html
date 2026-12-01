@@ -66,54 +66,7 @@
 <body class="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 antialiased font-sans min-h-screen supports-[height:100dvh]:min-h-dvh flex flex-col">
 
     {% if not embed %}
-    <!-- ═══════════════════════════════════════════════════════
-         TOP NAVIGATION — Minimal Industrial Bar
-         ═══════════════════════════════════════════════════════ -->
-    <nav class="sticky top-0 z-30 border-b border-zinc-100 dark:border-zinc-900 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md">
-        <div class="w-full px-5 h-14 flex items-center justify-between">
-
-            <!-- Left: Logo & Theme Toggle -->
-            <div class="flex items-center gap-4">
-                <a href="{% url 'home' %}" class="inline-flex shrink-0 hover:opacity-80 transition-opacity">
-                    {% include 'common/brand_wordmark.html' %}
-                </a>
-                
-                <!-- Theme Toggle -->
-                <button
-                    id="theme-toggle"
-                    type="button"
-                    aria-label="Toggle dark mode"
-                    class="w-8 h-8 flex items-center justify-center rounded-md
-                           text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100
-                           hover:bg-zinc-100 dark:hover:bg-zinc-800
-                           transition-colors duration-150 cursor-pointer"
-                >
-                    <!-- Sun icon -->
-                    <svg class="w-[16px] h-[16px] hidden dark:block" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/>
-                    </svg>
-                    <!-- Moon icon -->
-                    <svg class="w-[16px] h-[16px] block dark:hidden" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"/>
-                    </svg>
-                </button>
-            </div>
-
-            <!-- Right: Hamburger Menu Toggle & Dropdown -->
-            <div class="relative">
-                <button id="hamburger-btn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="dropdown-menu" class="text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors cursor-pointer p-1">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/>
-                    </svg>
-                </button>
-                
-                <!-- Bubbly Dropdown -->
-                <div id="dropdown-menu" class="absolute right-0 mt-3 w-56 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl z-50 hidden opacity-0 transform scale-95 origin-top-right transition-all duration-200 ease-out overflow-hidden p-2 max-h-[80vh] overflow-y-auto">
-                    {% include 'common/account_navigation.html' %}
-                </div>
-            </div>
-        </div>
-    </nav>
+    {% include 'common/site_header.html' %}
     {% endif %}
 
     <!-- ── Main Content ─────────────────────────────────────── -->
@@ -124,16 +77,7 @@
     </main>
 
     {% if not embed %}
-    <!-- ── Footer ───────────────────────────────────────────── -->
-    <footer class="shrink-0 border-t border-zinc-100 dark:border-zinc-900 {% block footer_layout %}mt-16{% endblock %}">
-        <div class="max-w-5xl mx-auto px-5 py-8 text-center">
-            <div class="flex items-center justify-center gap-2 text-xs text-zinc-400 dark:text-zinc-600">
-                <span>Powered by</span>
-                <a href="{% url 'home' %}" class="inline-flex opacity-70 hover:opacity-100 transition-opacity">{% include 'common/brand_wordmark.html' with brand_size='small' %}</a>
-            </div>
-            <p class="mt-4 text-sm text-zinc-500"><a class="underline" href="{% url 'pricing' %}">Pricing and fees</a> · <a class="underline" href="{% url 'help' %}">Help</a> · <a class="underline" href="{% url 'support' %}">Support</a></p>
-        </div>
-    </footer>
+    {% include 'common/site_footer.html' %}
     {% endif %}
 
     {% include 'common/form_validation.html' %}

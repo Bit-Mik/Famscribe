@@ -17,3 +17,9 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
+      - key: AUTH0_DOMAIN
+        sync: false
+      - key: AUTH0_CLIENT_ID
+        sync: false
+      - key: AUTH0_CLIENT_SECRET
+        sync: false

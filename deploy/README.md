@@ -68,3 +68,18 @@ The [Render Blueprint](../render.yaml) runs one Gunicorn worker in Singapore on 
 Free web services lack a pre-deploy command. Apply new schema migrations locally to the staging database before manually deploying the matching revision. Keep production Neon, R2 and payment credentials out of the staging environment.
 
 This first preview uses disposable local uploads and an in-memory email backend. Render's free filesystem clears on restarts, so use sample files only. Payouts stay disabled. The preview accepts Razorpay test keys when configured. Provider webhooks are behind the preview password, so external callback acceptance is a separate step.
+
+### Auth0 Universal Login
+
+Configure a **Regular Web Application** in Auth0 for staging. Use RS256 signing and **Client Secret (Post)** authentication. Enable the Google and email/password connections for the application.
+
+| Auth0 setting | Value |
+| --- | --- |
+| Allowed Callback URLs | `https://staging.famscribe.in/creator/auth/auth0/callback/` |
+| Allowed Logout URLs | `https://staging.famscribe.in/` |
+| Allowed Web Origins (optional) | `https://staging.famscribe.in` |
+| Application Login URI (optional) | `https://staging.famscribe.in/creator/auth/sign-in/` |
+
+In **famscribe-staging → Environment** on Render, save and deploy `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, and `AUTH0_CLIENT_SECRET` from the staging application. Enter the domain as a hostname. New Blueprints prompt for these values during setup. Add them in the Environment panel for an existing service. [Render environment variables](https://render.com/docs/configure-environment-variables)
+
+Open the [staging sign-in page](https://staging.famscribe.in/creator/auth/sign-in/), enter the preview password, and verify Google and email/password sign-in and logout. Start on `staging.famscribe.in` so the same browser session is available when Auth0 returns to the callback.

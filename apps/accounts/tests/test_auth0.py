@@ -40,6 +40,7 @@ class Auth0Tests(ProjectTestCase):
                 {'code': 'fixture', 'state': self.flow['state'], **query},
             )
 
+    @override_settings(PUBLIC_BASE_URL='https://staging.famscribe.in')
     def test_start_has_csrf_pkce_nonce_fixed_callback_and_safe_return(self):
         self.assertEqual(self.client.get(reverse('accounts:auth0_start')).status_code, 405)
         self.assertEqual(
@@ -56,7 +57,9 @@ class Auth0Tests(ProjectTestCase):
         self.assertEqual(query['nonce'], [self.flow['nonce']])
         self.assertEqual(query['prompt'], ['login'])
         self.assertEqual(self.flow['next'], reverse('accounts:buyer_settings'))
-        self.assertTrue(self.flow['callback'].endswith('/creator/auth/auth0/callback/'))
+        callback = 'https://staging.famscribe.in/creator/auth/auth0/callback/'
+        self.assertEqual(query['redirect_uri'], [callback])
+        self.assertEqual(self.flow['callback'], callback)
         self.assertNotIn('client_secret', query)
 
     def test_bad_expired_denied_and_replayed_callbacks_do_not_exchange(self):
@@ -256,13 +259,16 @@ class Auth0Tests(ProjectTestCase):
         self.callback()
         self.assertNotIn('_auth_user_id', self.client.session)
 
+    @override_settings(PUBLIC_BASE_URL='https://staging.famscribe.in')
     def test_local_and_provider_logout_are_post_protected_and_clear_account(self):
         self.start()
         self.callback()
         self.assertEqual(self.client.get(reverse('accounts:buyer_logout')).status_code, 405)
         result = self.client.post(reverse('accounts:buyer_logout'))
         self.assertEqual(urlsplit(result.url).netloc, 'fixture.auth0.com')
-        self.assertEqual(parse_qs(urlsplit(result.url).query)['client_id'], ['fixture-client'])
+        query = parse_qs(urlsplit(result.url).query)
+        self.assertEqual(query['client_id'], ['fixture-client'])
+        self.assertEqual(query['returnTo'], ['https://staging.famscribe.in/'])
         self.assertNotIn('_auth_user_id', self.client.session)
         self.assertNotIn('buyer_identity_id', self.client.session)
 
